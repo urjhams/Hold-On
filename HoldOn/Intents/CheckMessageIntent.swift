@@ -60,11 +60,13 @@ struct CheckMessageIntent: AppIntent {
                     "sender_placeholder": "\(SignalExtractor.isPlaceholder(sender))"]
         if case .skip(let why) = PreFilter.decide(body) {
             RunLog.write(base.merging(["event": "skip", "reason": why]) { $1 })
+            ResultsStore.add(ResultEntry(row: ResultsStore.makeRow(sender: sender, app: app, body: body,
+                                                                    status: DKMap.status(level: .none, gate: nil, isGroup: false, skip: why, failed: false),
+                                                                    verdict: .nothingFound), app: app, senderKey: sender, contactID: nil))
             return "skip"
         }
         let signals = SignalExtractor.extract(body: body, sender: sender)
         let gate = ConfidenceGate.assess(body)
-        // Section 6c: in memory only; the log gets the KIND of claim, never a name (hard rule 8).
         let state = await history.state(app: app, sender: sender, now: now)
         // Section 6c: in memory only; the log gets the KIND of claim, never a name (hard rule 8). Contacts are read only
         // for unknown senders; the thread is searched too, so the loud follow-up still names the contact.
@@ -79,7 +81,7 @@ struct CheckMessageIntent: AppIntent {
         let preMs = Date().timeIntervalSince(t0) * 1000   // intent check start -> just before the model
         guard let model = ModelLocator.current() else {
             RunLog.write(base.merging(["event": "error", "error": "no model file"]) { $1 })
-            await safetyRuleOnly(app: app, sender: sender, body: body, signals: signals, state: state, now: now, claim: claim)
+            await safetyRuleOnly(app: app, sender: sender, body: body, signals: signals, state: state, now: now, claim: claim, gate: gate)
             return "error"
         }
         // "start" before loading: a start without "done" reveals a killed run (KB§7). No message text or raw sender in the log.
@@ -113,26 +115,61 @@ struct CheckMessageIntent: AppIntent {
             fields["contacts_read"] = "\(!contacts.isEmpty)"
             fields["contact_claim"] = claim == nil ? "none" : (claim!.canCall ? "saved_contact" : "unverified")
             RunLog.write(fields)
-            if d.post {
-                await Notifier.postAlert(level: d.level, reason: d.reason, label: label, sender: sender, senderKind: signals.senderKind, body: body, quote: d.quote, claim: claim)
-                RunLog.write(["event": "posted", "source": "intent", "level": "\(d.level)"])   // timestamp = warning time
-            }
+            await finish(d: d, label: label, signals: signals, gate: gate, claim: claim, app: app, sender: sender, body: body, failed: false)
             if Notifier.debugEveryCheck { await Notifier.postDebug(label: "\(r.label) → \(d.level)", totalMs: r.totalMs, sender: sender, body: body) }
             return r.label
         } catch {
             RunLog.write(base.merging(["event": "error", "model": model.lastPathComponent, "error": "\(error)"]) { $1 })
-            await safetyRuleOnly(app: app, sender: sender, body: body, signals: signals, state: state, now: now, claim: claim)
+            await safetyRuleOnly(app: app, sender: sender, body: body, signals: signals, state: state, now: now, claim: claim, gate: gate)
             if Notifier.debugEveryCheck { await Notifier.postDebug(label: "error", totalMs: 0, sender: sender, body: "\(error)") }
             return "error"
         }
     }
 
     /// The deterministic safety rule is a second line of defence: it still runs when the model cannot (CLAUDE.md §6, §11).
-    private static func safetyRuleOnly(app: String, sender: String, body: String, signals: Signals, state: SenderState, now: Date, claim: ContactClaim? = nil) async {
+    private static func safetyRuleOnly(app: String, sender: String, body: String, signals: Signals, state: SenderState, now: Date,
+                                       claim: ContactClaim? = nil, gate: ConfidenceGate.Result? = nil) async {
         let d = AlertPolicy.decide(label: .normal, signals: signals, body: body, state: state, sharedSender: SignalExtractor.isPlaceholder(sender))
         try? await history.record(app: app, sender: sender, body: body, level: d.level, now: now)
         RunLog.write(["event": "fallback", "source": "intent", "level": "\(d.level)", "reason": d.reason.rawValue, "posted": "\(d.post)"])
-        if d.post { await Notifier.postAlert(level: d.level, reason: d.reason, label: .normal, sender: sender, senderKind: signals.senderKind, body: body, quote: d.quote, claim: claim) }
+        await finish(d: d, label: .normal, signals: signals, gate: gate, claim: claim, app: app, sender: sender, body: body, failed: true)
+    }
+
+    /// Results-list entry for every checked message + the notification (DesignKit copy) when the level rose.
+    private static func finish(d: AlertPolicy.Decision, label: Label, signals: Signals, gate: ConfidenceGate.Result?, claim: ContactClaim?,
+                               app: String, sender: String, body: String, failed: Bool) async {
+        let saved = claim?.canCall == true ? claim : nil
+        let verdict = DKMap.verdict(label: label, reason: d.reason, signals: signals, sender: sender,
+                                    claimedContact: saved?.contactName, modelTrusted: gate?.trusted ?? true)
+        let status = DKMap.status(level: d.level, gate: gate, isGroup: false, skip: nil, failed: failed)
+        let row = ResultsStore.makeRow(sender: sender, app: app, body: body, status: status, verdict: verdict)
+        ResultsStore.add(ResultEntry(row: row, app: app, senderKey: sender, contactID: saved?.contactID))
+        guard d.post else { return }
+        let content = alertContent(verdict: verdict, status: status, sender: sender, body: body, quote: d.quote,
+                                   level: d.level, claim: claim)
+        guard let content else { return }
+        await Notifier.postAlert(level: d.level, content: content, threadID: sender, resultID: row.id, contactID: saved?.contactID)
+        RunLog.write(["event": "posted", "source": "intent", "level": "\(d.level)"])   // timestamp = warning time
+    }
+
+    /// Notification copy. A self-identified saved contact REPLACES the generic action with "Claims to be <name>: call <name>
+    /// on the number you saved" (visible on the lock screen); link advice is never replaced: for a risky link it is added
+    /// below. Any other claim ("Hallo Mama", unmatched self-id) keeps the generic "call them on a number you know".
+    static func alertContent(verdict: DKVerdict, status: DKStatus, sender: String, body: String, quote: String?,
+                             level: AlertLevel, claim: ContactClaim?) -> DKNotificationCopy.Content? {
+        let lvl = DKMap.level(level)
+        let saved = claim?.canCall == true ? claim : nil
+        var action = DKMap.action(verdict, level: lvl, savedContact: nil)
+        if claim != nil, action == .holdOffMoneyAndCodes { action = .callNumberYouKnow }
+        let isLink: Bool = if case .riskyLink = verdict { true } else { false }
+        if let name = saved?.contactName, !isLink { action = .callSavedContact(name: name, phoneNumber: "") }
+        guard var c = DKNotificationCopy.make(verdict: verdict, status: status, sender: DKMap.sender(sender), body: body,
+                                              earlier: quote, action: action) else { return nil }
+        if let name = saved?.contactName, isLink {
+            c.body += "\n" + DKCopy(.current).claimLine(name)
+            c.button = DKCopy(.current).notificationButton(.callSavedContact(name: name, phoneNumber: ""))
+        }
+        return c
     }
 
     static func signalSummary(_ s: Signals) -> String {

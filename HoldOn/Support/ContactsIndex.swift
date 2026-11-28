@@ -20,6 +20,14 @@ enum ContactsIndex {
         return out
     }
 
+    /// Name + SAVED number for the detail screen (opened by the user; never stored).
+    static func nameAndNumber(id: String) -> (String?, String?) {
+        let keys = [CNContactGivenNameKey, CNContactFamilyNameKey, CNContactPhoneNumbersKey] as [CNKeyDescriptor]
+        guard let c = try? CNContactStore().unifiedContact(withIdentifier: id, keysToFetch: keys) else { return (nil, nil) }
+        let name = [c.givenName, c.familyName].filter { !$0.isEmpty }.joined(separator: " ")
+        return (name.isEmpty ? nil : name, savedNumber(id: id))
+    }
+
     /// The SAVED number of a contact (never the sender's), for the one-tap call.
     static func savedNumber(id: String) -> String? {
         let c = try? CNContactStore().unifiedContact(withIdentifier: id, keysToFetch: [CNContactPhoneNumbersKey as CNKeyDescriptor])

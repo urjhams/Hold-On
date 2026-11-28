@@ -230,7 +230,7 @@ struct DKCopy: Sendable {
     /// One short line, so it survives a collapsed lock-screen banner.
     func notificationAction(_ a: DKAction) -> String? {
         switch a {
-        case .callSavedContact(let name, _): t("First call \(name) on the saved number.", "Erst \(name) unter der gespeicherten Nummer anrufen.")
+        case .callSavedContact(let name, _): claimLine(name)
         case .callNumberYouKnow: t("First call them on a number you know.", "Erst unter einer bekannten Nummer anrufen.")
         case .useOfficialApp: t("Share no codes. Check in the official app.", "Keine Codes weitergeben. In der offiziellen App nachsehen.")
         case .dontOpenLink: t("Don’t open the link.", "Den Link nicht öffnen.")
@@ -238,6 +238,11 @@ struct DKCopy: Sendable {
         case .holdOffMoneyAndCodes: t("Send no money or codes for now.", "Vorerst kein Geld und keine Codes senden.")
         case .none: nil
         }
+    }
+
+    /// Section 6c: a stranger self-identified as this saved contact. Replaces the generic action line.
+    func claimLine(_ name: String) -> String {
+        t("Claims to be \(name): call \(name) on the number you saved.", "Gibt sich als \(name) aus: \(name) unter der gespeicherten Nummer anrufen.")
     }
 
     /// Optional notification button (UNNotificationAction). Only when the saved number was read in the background.

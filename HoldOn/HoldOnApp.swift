@@ -1,5 +1,6 @@
 import HoldOnCore
 import SwiftUI
+import UserNotifications
 
 @main
 struct HoldOnApp: App {
@@ -8,7 +9,90 @@ struct HoldOnApp: App {
         Notifier.installDelegate()
     }
     var body: some Scene {
-        WindowGroup { ContentView() }
+        WindowGroup { RootView() }
+    }
+}
+
+/// Notification tap -> detail screen (design/HANDOFF.md wiring note 2).
+@MainActor @Observable final class AppRouter {
+    static let shared = AppRouter()
+    var openResultID: String?
+}
+
+/// Home: onboarding on first launch, then the results list (newest first) -> conversation detail. Developer tools in a sheet.
+struct RootView: View {
+    @AppStorage("onboarded") private var onboarded = false
+    @State private var entries: [ResultEntry] = []
+    @State private var path: [String] = []
+    @State private var showDev = false
+    @State private var onboarding = DKOnboardingState()
+    private var router = AppRouter.shared
+    @Environment(\.scenePhase) private var phase
+
+    var body: some View {
+        if !onboarded {
+            DKOnboardingView(state: onboarding, actions: DKOnboardingActions(
+                requestNotifications: { Task { _ = await Notifier.requestAuthorization(); await refreshPermissions() } },
+                openNotificationSettings: { openSettings() },
+                requestContacts: { Task { _ = await ContactsProbe.requestAccess(); await refreshPermissions() } },
+                addShortcut: { onboarding.shortcutAdded = true },
+                openSettings: { openSettings() },
+                finish: { onboarded = true }))
+            .task { await refreshPermissions() }
+        } else {
+            NavigationStack(path: $path) {
+                DKResultsListView(rows: entries.map(\.row)) { path.append($0.id) }
+                    .navigationTitle("Hold On")
+                    .toolbar { Button("Developer", systemImage: "wrench.and.screwdriver") { showDev = true } }
+                    .navigationDestination(for: String.self) { id in DetailScreen(id: id) }
+            }
+            .sheet(isPresented: $showDev, onDismiss: reload) { ContentView() }
+            .onAppear(perform: reload)
+            .onChange(of: phase) { if phase == .active { reload() } }
+            .onChange(of: router.openResultID) { if let id = router.openResultID { reload(); path = [id]; router.openResultID = nil } }
+        }
+    }
+
+    private func reload() { entries = ResultsStore.load() }
+    private func openSettings() { if let u = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(u) } }
+
+    private func refreshPermissions() async {
+        let s = await UNUserNotificationCenter.current().notificationSettings()
+        onboarding.notifications = switch s.authorizationStatus { case .authorized: .allowed; case .denied: .denied; case .notDetermined: .notAsked; default: .limited }
+        onboarding.timeSensitiveOn = s.timeSensitiveSetting == .enabled
+        onboarding.contacts = switch ContactsProbe.status() { case "full": .allowed; case "limited": .limited; case "denied", "restricted": .denied; default: .notAsked }
+    }
+}
+
+/// Builds the conversation detail when opened: timeline from the history, saved contact resolved only now (hard rule 8).
+struct DetailScreen: View {
+    let id: String
+    @State private var detail: DKConversationDetail?
+
+    var body: some View {
+        Group {
+            if let detail { DKConversationDetailView(detail: detail) }
+            else { ProgressView() }
+        }
+        .task { detail = await Self.build(id) }
+    }
+
+    static func build(_ id: String) async -> DKConversationDetail? {
+        guard let e = ResultsStore.entry(id) else { return nil }
+        let msgs = await CheckMessageIntent.history.state(app: e.app, sender: e.senderKey).messages
+        var name: String?, number: String?
+        if let cid = e.contactID { (name, number) = ContactsIndex.nameAndNumber(id: cid) }
+        let last = msgs.last?.text ?? e.row.excerpt
+        let signals = SignalExtractor.extract(body: last, sender: e.senderKey)
+        let lvl = e.row.status.normalised.level
+        let saved = name.flatMap { n in number.map { DKMap.SavedContact(name: n, phoneNumber: $0) } }
+        var timeline = DKMap.messages(msgs, sender: e.senderKey)
+        if timeline.isEmpty {
+            timeline = [DKMessage(id: e.id, text: e.row.excerpt, date: e.row.date, status: e.row.status, isNew: true)]
+        }
+        return DKConversationDetail(sender: e.row.sender, app: e.row.app, isGroup: e.row.isGroup, status: e.row.status,
+                                    verdict: e.row.verdict, facts: DKMap.facts(signals, sender: e.senderKey, isGroup: e.row.isGroup, claimedContact: name),
+                                    messages: timeline, action: DKMap.action(e.row.verdict, level: lvl, savedContact: saved))
     }
 }
 
@@ -47,7 +131,7 @@ struct ContentView: View {
                 Button("Demo scenarios") { Task { checkResult = "running…"; checkResult = await DeviceChecks.demoScenarios() } }
                 Button("Contacts probe") { Task { checkResult = "contacts: " + (await ContactsProbe.requestAccess()) + " · " + (ContactsProbe.probe()["result"] ?? "?") } }
                 Button("Reset history") {
-                    Task { do { try await CheckMessageIntent.history.clearAll(); checkResult = "history cleared" } catch { checkResult = "reset failed: \(error)" } }
+                    Task { do { try await CheckMessageIntent.history.clearAll(); ResultsStore.clear(); checkResult = "history cleared" } catch { checkResult = "reset failed: \(error)" } }
                 }
             }.buttonStyle(.bordered).font(.caption).disabled(running)
             if !checkResult.isEmpty { Text(checkResult).font(.caption.monospaced()) }

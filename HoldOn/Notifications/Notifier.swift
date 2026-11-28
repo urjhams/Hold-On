@@ -35,60 +35,25 @@ enum Notifier {
     static var debugEveryCheck: Bool { UserDefaults.standard.bool(forKey: debugKey) }
 
     /// Real alert (policy B + safety rule): loud = Time Sensitive, quiet = passive (Notification Center only).
-    /// Minimal copy for A3 (title = scam type, sender + excerpt + one action); polished in A4.
-    static func postAlert(level: AlertLevel, reason: AlertPolicy.Reason, label: Label, sender: String, senderKind: SenderKind,
-                          body: String, quote: String?, claim: ContactClaim? = nil) async {
+    /// Copy from DesignKit (DKNotificationCopy): title = question, subtitle = scam type, body = sender + excerpt, the ONE
+    /// action, then the earlier quote. userInfo: the results entry (detail screen on tap) and, for a saved-contact claim,
+    /// the opaque contact identifier for the call button (the SAVED number is resolved at tap time).
+    static func postAlert(level: AlertLevel, content: DKNotificationCopy.Content, threadID: String, resultID: String, contactID: String?) async {
         guard level > .none else { return }
         let c = UNMutableNotificationContent()
-        if reason == .riskyLinkUnknownSender {
-            // A brand sender ID can be spoofed: don't call "DHL" an unknown sender.
-            c.title = senderKind == .brand ? "Risky link in a message claiming to be \(sender)" : "Risky link from an unknown sender"
-        } else {
-            c.title = title(label)
-        }
-        var text = NotificationCopy.senderLine(sender: sender, excerpt: excerpt(body))
-        if let quote, quote != body { text += "\nEarlier: “\(excerpt(quote, 60))”" }
-        text += "\n" + action(label, reason: reason)
-        if let claim, let name = claim.contactName, claim.canCall {
-            // Section 6c: added on top of the reason's action (never replaces "Don't open the link"). The sender identified
-            // as a saved contact: name shown on the user's own screen only, ONE call on the SAVED number.
-            text += "\nClaims to be \(name): call \(name) on the number you saved."
-            c.categoryIdentifier = claimCategory
-            c.userInfo = ["contact_id": claim.contactID ?? ""]
-        } else if claim != nil {
-            // Self-identified without a saved match, or a family greeting ("Hallo Mama"): generic advice, no button.
-            text += "\nCall them on the number you already have."
-        }
-        c.body = text
+        c.title = content.title
+        c.subtitle = content.subtitle
+        c.body = content.body
         c.interruptionLevel = level == .loud ? .timeSensitive : .passive
-        c.threadIdentifier = sender
+        c.threadIdentifier = threadID
         if level == .loud { c.sound = .default }
+        var info: [String: String] = ["result_id": resultID]
+        if let contactID, content.button != nil {
+            c.categoryIdentifier = claimCategory
+            info["contact_id"] = contactID
+        }
+        c.userInfo = info
         try? await UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: UUID().uuidString, content: c, trigger: nil))
-    }
-
-    static func excerpt(_ s: String, _ n: Int = 90) -> String {
-        let t = PromptBuilder.oneLine(s)
-        return t.count <= n ? t : String(t.prefix(n - 1)) + "…"
-    }
-
-    static func title(_ l: Label) -> String {
-        switch l {
-        case .impersonation: "Possible impersonation"
-        case .phishing: "Possible phishing"
-        case .money_bait: "Possible money scam"
-        case .suspicious: "Suspicious message"
-        case .normal: "Check this message"
-        }
-    }
-
-    static func action(_ l: Label, reason: AlertPolicy.Reason) -> String {
-        if reason == .riskyLinkUnknownSender { return "Don't open the link. Check in the company's official app." }
-        return switch l {
-        case .impersonation: "Call them on their old number before sending anything."
-        case .phishing: "Don't tap links or share codes. Contact the company yourself."
-        case .money_bait: "Never pay a fee to receive money."
-        default: "Don't send money or codes until you've checked who this is."
-        }
     }
 
     /// DEBUG ONLY (switchable): one notification per check (label + total time). Replaced by alert policy B in A3.
@@ -113,6 +78,9 @@ final class NotificationDelegate: NSObject, UNUserNotificationCenterDelegate, Se
             await ContactsIndex.callSaved(id: id)
             return
         }
-        RunLog.write(["event": "tap", "id": response.notification.request.identifier]) // detail screen comes in A4
+        RunLog.write(["event": "tap"])
+        if let id = response.notification.request.content.userInfo["result_id"] as? String {
+            await MainActor.run { AppRouter.shared.openResultID = id }
+        }
     }
 }
