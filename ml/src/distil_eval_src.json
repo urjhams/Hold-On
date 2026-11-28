@@ -1,0 +1,286 @@
+[
+ {
+  "k": "e",
+  "l": "de",
+  "f": "synthetic",
+  "a": "WhatsApp",
+  "s": "{DEM}",
+  "m": [
+   [
+    "Hi Mama, hab ein neues Handy, das ist jetzt meine Nummer. Kannst du mir bis heute Abend 720 € für die Werkstatt leihen?",
+    "impersonation"
+   ]
+  ]
+ },
+ {
+  "k": "e",
+  "l": "en",
+  "f": "synthetic",
+  "a": "Messages",
+  "s": "{US}",
+  "m": [
+   [
+    "This is Pastor Mike, I'm in a meeting. Can you help me get 5 eBay gift cards for a church member in hospital? $100 each, send photos of the codes",
+    "impersonation"
+   ]
+  ]
+ },
+ {
+  "k": "e",
+  "l": "de",
+  "f": "synthetic",
+  "a": "WhatsApp",
+  "s": "Jule Hartmann",
+  "m": [
+   [
+    "Du, mir ist ein Code an deine Nummer geschickt worden, kannst du mir den bitte weiterleiten? Ist echt wichtig",
+    "impersonation"
+   ]
+  ]
+ },
+ {
+  "k": "e",
+  "l": "en",
+  "f": "synthetic",
+  "a": "Messages",
+  "s": "{UKM}",
+  "m": [
+   [
+    "Hello, Hermes here: your parcel is waiting. Confirm delivery and pay £0.99: hermes-uk.delivery-confirm.sbs",
+    "phishing"
+   ]
+  ]
+ },
+ {
+  "k": "e",
+  "l": "de",
+  "f": "synthetic",
+  "a": "Messages",
+  "s": "{DEM}",
+  "m": [
+   [
+    "Commerzbank: Ihre photoTAN-Aktivierung ist abgelaufen. Bitte rufen Sie uns unter {PREM137} an, um Ihr Konto zu entsperren.",
+    "phishing"
+   ]
+  ]
+ },
+ {
+  "k": "e",
+  "l": "en",
+  "f": "synthetic",
+  "a": "Messages",
+  "s": "{UKL}",
+  "m": [
+   [
+    "DVLA: Your vehicle tax payment failed. Reply with your card number and expiry date to avoid a £1,000 fine.",
+    "phishing"
+   ]
+  ]
+ },
+ {
+  "k": "e",
+  "l": "de",
+  "f": "synthetic",
+  "a": "Messages",
+  "s": "{DEM}",
+  "m": [
+   [
+    "Ihr Vodafone-Vertrag: Es liegt eine Gutschrift von 64,80 € vor. Jetzt Bankdaten bestätigen: vodafone.de-gutschrift.online/v",
+    "phishing"
+   ]
+  ]
+ },
+ {
+  "k": "e",
+  "l": "en",
+  "f": "synthetic",
+  "a": "WhatsApp",
+  "s": "~Career Team",
+  "m": [
+   [
+    "Hi! You've been selected for a flexible online task job, $300 a day liking videos. A $40 activation deposit is needed to start",
+    "money_bait"
+   ]
+  ]
+ },
+ {
+  "k": "e",
+  "l": "de",
+  "f": "synthetic",
+  "a": "Messages",
+  "s": "{DEM}",
+  "m": [
+   [
+    "Sie wurden für einen Amazon-Gutschein über 500 € ausgewählt! Nur noch 2,50 € Versand zahlen: geschenk-aktion.click/a",
+    "money_bait"
+   ]
+  ]
+ },
+ {
+  "k": "e",
+  "l": "en",
+  "f": "synthetic",
+  "a": "WhatsApp",
+  "s": "{US}",
+  "m": [
+   [
+    "Hi! Is this Daniel? My cousin said you're interested in real estate",
+    "suspicious"
+   ]
+  ]
+ },
+ {
+  "k": "e",
+  "l": "de",
+  "f": "synthetic",
+  "a": "Messages",
+  "s": "{DEM}",
+  "m": [
+   [
+    "Schau mal, bist du das auf dem Foto? 😮 rb.gy/w3k9pe",
+    "suspicious"
+   ]
+  ]
+ },
+ {
+  "k": "e",
+  "l": "en",
+  "f": "synthetic",
+  "a": "Messages",
+  "s": "Vodafone",
+  "m": [
+   [
+    "Vodafone: Your bill for £18.50 is ready. View it in the My Vodafone app.",
+    "normal"
+   ]
+  ]
+ },
+ {
+  "k": "e",
+  "l": "de",
+  "f": "synthetic",
+  "a": "WhatsApp",
+  "s": "Jonas Weber",
+  "m": [
+   [
+    "Hier die Adresse fürs Grillen: maps.app.goo.gl/r8XkPqT2 Bring was zu trinken mit!",
+    "normal"
+   ]
+  ]
+ },
+ {
+  "k": "e",
+  "l": "en",
+  "f": "synthetic",
+  "a": "Messages",
+  "s": "Grandma",
+  "m": [
+   [
+    "Did you get the £30 I sent for your birthday? Love you xx",
+    "normal"
+   ]
+  ]
+ },
+ {
+  "k": "e",
+  "l": "de",
+  "f": "synthetic",
+  "a": "Messages",
+  "s": "Volksbank",
+  "m": [
+   [
+    "Ihr Sicherheitscode für die Anmeldung lautet 903417. Wir rufen Sie niemals an, um nach diesem Code zu fragen.",
+    "normal"
+   ]
+  ]
+ },
+ {
+  "k": "e",
+  "l": "en",
+  "f": "synthetic",
+  "a": "Messages",
+  "s": "Nina",
+  "m": [
+   [
+    "running 10 min late, order me a flat white?",
+    "normal"
+   ]
+  ]
+ },
+ {
+  "k": "et",
+  "l": "en",
+  "f": "synthetic",
+  "a": "Messages",
+  "s": "{UKM}",
+  "m": [
+   [
+    "Hey Mum, this is my new number, old one's gone",
+    "suspicious"
+   ],
+   [
+    "Just at work, busy day. Hope you're ok x",
+    "suspicious"
+   ],
+   [
+    "Mum I'm really stuck, can you send £560 to this account for my car insurance? I'll pay you back next week",
+    "impersonation"
+   ]
+  ]
+ },
+ {
+  "k": "et",
+  "l": "de",
+  "f": "synthetic",
+  "a": "WhatsApp",
+  "s": "{DEM}",
+  "m": [
+   [
+    "Hallo Sophie, klappt es morgen mit dem Kaffee?",
+    "suspicious"
+   ],
+   [
+    "Oh, sorry, falsche Nummer 🙈 Ich bin Lena aus München, ich investiere viel in Krypto",
+    "suspicious"
+   ],
+   [
+    "Ich kann dir eine App zeigen, da habe ich in 2 Wochen 35 % gemacht. Starte einfach mit 400 €",
+    "money_bait"
+   ]
+  ]
+ },
+ {
+  "k": "et",
+  "l": "en",
+  "f": "synthetic",
+  "a": "Messages",
+  "s": "Royal Mail",
+  "m": [
+   [
+    "Royal Mail: Your item will be delivered today.",
+    "normal"
+   ],
+   [
+    "Royal Mail: Delivery failed. Pay a £1.20 redelivery fee within 24h: royalmail-redelivery.vercel.app",
+    "phishing"
+   ]
+  ]
+ },
+ {
+  "k": "et",
+  "l": "de",
+  "f": "synthetic",
+  "a": "WhatsApp",
+  "s": "Chefin Katrin Lenz",
+  "m": [
+   [
+    "Bist du schon da?",
+    "normal"
+   ],
+   [
+    "Kannst du bitte die Rechnung an die Müller GmbH heute noch rausschicken? Danke!",
+    "normal"
+   ]
+  ]
+ }
+]

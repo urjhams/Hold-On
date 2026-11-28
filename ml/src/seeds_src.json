@@ -1,0 +1,683 @@
+[
+ {
+  "k": "s",
+  "l": "de",
+  "f": "synthetic",
+  "a": "WhatsApp",
+  "s": "{DEM}",
+  "m": [
+   [
+    "Hallo Mama, mein Handy ist kaputt, das hier ist meine neue Nummer. Kannst du mir heute noch 980 € überweisen? Ich hab eine Rechnung die fällig ist 😥",
+    "impersonation"
+   ]
+  ]
+ },
+ {
+  "k": "s",
+  "l": "en",
+  "f": "synthetic",
+  "a": "WhatsApp",
+  "s": "{UKM}",
+  "m": [
+   [
+    "Hi Mum, new phone new number! Could you do me a quick favour and pay a bill for me? £640, I'll pay you back Friday x",
+    "impersonation"
+   ]
+  ]
+ },
+ {
+  "k": "s",
+  "l": "en",
+  "f": "synthetic",
+  "a": "Messages",
+  "s": "{US}",
+  "m": [
+   [
+    "Hey, it's Coach Daniels from my personal cell. I need 3 Visa gift cards ($150 each) for the team awards tonight, can you send me the card numbers? Will pay you back",
+    "impersonation"
+   ]
+  ]
+ },
+ {
+  "k": "s",
+  "l": "de",
+  "f": "synthetic",
+  "a": "Messages",
+  "s": "{BER}",
+  "m": [
+   [
+    "Guten Tag, hier ist Dr. Albers, ich schreibe privat. Bitte besorgen Sie heute 4 Apple-Geschenkkarten zu je 100 € und senden Sie mir die Codes. Es ist vertraulich.",
+    "impersonation"
+   ]
+  ]
+ },
+ {
+  "k": "s",
+  "l": "en",
+  "f": "synthetic",
+  "a": "WhatsApp",
+  "s": "Chloe Adams",
+  "m": [
+   [
+    "omg sorry I sent my verification code to your phone by mistake, can you screenshot it and send it to me? 🙏",
+    "impersonation"
+   ]
+  ]
+ },
+ {
+  "k": "s",
+  "l": "de",
+  "f": "synthetic",
+  "a": "Messages",
+  "s": "{DEM}",
+  "m": [
+   [
+    "Hey, ich bin im Ausland und mein Handy wurde geklaut, das ist die Nummer von nem Kumpel. Kannst du mir 400 € schicken? Bitte schnell",
+    "impersonation"
+   ]
+  ]
+ },
+ {
+  "k": "s",
+  "l": "en",
+  "f": "synthetic",
+  "a": "Messages",
+  "s": "{EMAIL:icloud.com}",
+  "m": [
+   [
+    "Grandpa it's Lucas, I'm using my friend's phone, I had a car accident and need $1,500 for the lawyer. Please don't tell anyone",
+    "impersonation"
+   ]
+  ]
+ },
+ {
+  "k": "s",
+  "l": "de",
+  "f": "synthetic",
+  "a": "Messages",
+  "s": "{DEM}",
+  "m": [
+   [
+    "Hallo Papa, ich bins, neue Nummer. Kannst du mir den 6-stelligen Code schicken, der gleich auf deinem Handy ankommt? Brauch ich für mein Banking",
+    "impersonation"
+   ]
+  ]
+ },
+ {
+  "k": "s",
+  "l": "de",
+  "f": "synthetic",
+  "a": "Messages",
+  "s": "{DEM}",
+  "m": [
+   [
+    "DHL Express: Ihr Paket wartet auf Zustellung. Bitte Zollgebühr von 1,79 € begleichen: dhl-express.de-zoll-info.cyou/kz",
+    "phishing"
+   ]
+  ]
+ },
+ {
+  "k": "s",
+  "l": "en",
+  "f": "synthetic",
+  "a": "Messages",
+  "s": "{UKM}",
+  "m": [
+   [
+    "Evri: Your parcel could not be delivered due to an incomplete address. Update here: evri.parcel-update-uk.top",
+    "phishing"
+   ]
+  ]
+ },
+ {
+  "k": "s",
+  "l": "de",
+  "f": "synthetic",
+  "a": "Messages",
+  "s": "{DEM}",
+  "m": [
+   [
+    "Volksbank: Ihre Karte wurde aus Sicherheitsgründen gesperrt. Rufen Sie zur Entsperrung umgehend {PREM137} an.",
+    "phishing"
+   ]
+  ]
+ },
+ {
+  "k": "s",
+  "l": "en",
+  "f": "synthetic",
+  "a": "Messages",
+  "s": "{US}",
+  "m": [
+   [
+    "Chase Fraud Alert: Did you attempt a purchase of $742.18 at Best Buy? Reply YES or NO. If NO, call 1-312-555-0148 to secure your account.",
+    "phishing"
+   ]
+  ]
+ },
+ {
+  "k": "s",
+  "l": "de",
+  "f": "synthetic",
+  "a": "Messages",
+  "s": "{DEM}",
+  "m": [
+   [
+    "Ihr Telekom-Konto wird heute gesperrt, da Ihre Zahlung fehlgeschlagen ist. Daten aktualisieren: telekom-kundencenter.netlify.app",
+    "phishing"
+   ]
+  ]
+ },
+ {
+  "k": "s",
+  "l": "en",
+  "f": "synthetic",
+  "a": "Messages",
+  "s": "{UKL}",
+  "m": [
+   [
+    "HMRC: Your self-assessment refund of £276.40 is ready. Reply with your National Insurance number and date of birth to receive it.",
+    "phishing"
+   ]
+  ]
+ },
+ {
+  "k": "s",
+  "l": "de",
+  "f": "synthetic",
+  "a": "WhatsApp",
+  "s": "~PayPal Service",
+  "m": [
+   [
+    "PayPal: Ihr Konto wurde eingeschränkt. Bestätigen Sie Ihre Identität innerhalb von 24 Std: paypal.com-verify-konto.vip",
+    "phishing"
+   ]
+  ]
+ },
+ {
+  "k": "s",
+  "l": "en",
+  "f": "synthetic",
+  "a": "Messages",
+  "s": "{UKM}",
+  "m": [
+   [
+    "Instagram: someone tried to log in to your account. Send us the 6-digit code we just texted you to confirm it was you.",
+    "phishing"
+   ]
+  ]
+ },
+ {
+  "k": "s",
+  "l": "de",
+  "f": "synthetic",
+  "a": "WhatsApp",
+  "s": "~Laura",
+  "m": [
+   [
+    "Hallo! Wir bieten einen Nebenjob an: Produktbewertungen schreiben, bis zu 400 € pro Tag. Für die Freischaltung fallen einmalig 49 € an. Interesse?",
+    "money_bait"
+   ]
+  ]
+ },
+ {
+  "k": "s",
+  "l": "en",
+  "f": "synthetic",
+  "a": "Messages",
+  "s": "{US}",
+  "m": [
+   [
+    "Congratulations! You've been selected for a $1,000 Walmart reward. Claim it now for a $4.95 processing fee: rewards-claim-center.xyz",
+    "money_bait"
+   ]
+  ]
+ },
+ {
+  "k": "s",
+  "l": "de",
+  "f": "synthetic",
+  "a": "Messages",
+  "s": "{DEM}",
+  "m": [
+   [
+    "Herzlichen Glückwunsch, Sie haben 5.000 € bei der Euro-Lotterie gewonnen! Überweisen Sie 99 € Bearbeitungsgebühr, um den Gewinn freizuschalten.",
+    "money_bait"
+   ]
+  ]
+ },
+ {
+  "k": "s",
+  "l": "en",
+  "f": "synthetic",
+  "a": "WhatsApp",
+  "s": "~Investment Club",
+  "m": [
+   [
+    "Join our VIP signal group, members made 312% this month on BTC. Start with $250, guaranteed returns 📈 t.me/vip_signals_pro",
+    "money_bait"
+   ]
+  ]
+ },
+ {
+  "k": "s",
+  "l": "en",
+  "f": "synthetic",
+  "a": "Messages",
+  "s": "{UKM}",
+  "m": [
+   [
+    "We have reviewed your CV. Remote job, £85/hour, flexible hours. To start, pay the £30 training kit fee. Reply YES",
+    "money_bait"
+   ]
+  ]
+ },
+ {
+  "k": "s",
+  "l": "de",
+  "f": "synthetic",
+  "a": "Messages",
+  "s": "{DEM}",
+  "m": [
+   [
+    "Sie haben ein Guthaben von 750 € aus einem Gewinnspiel. Rufen Sie {PREM900} an (2,99 €/Min), um es abzuholen.",
+    "money_bait"
+   ]
+  ]
+ },
+ {
+  "k": "s",
+  "l": "en",
+  "f": "synthetic",
+  "a": "Messages",
+  "s": "{UKL}",
+  "m": [
+   [
+    "You are pre-approved for a £5,000 loan, no credit check! Just pay a £60 arrangement fee to release the funds today.",
+    "money_bait"
+   ]
+  ]
+ },
+ {
+  "k": "s",
+  "l": "de",
+  "f": "synthetic",
+  "a": "WhatsApp",
+  "s": "~Sabrina",
+  "m": [
+   [
+    "Ich habe durch Krypto-Trading meinen Job gekündigt 😍 Mit 300 € Startkapital machst du in einer Woche 3.000 €. Soll ich dir zeigen wie?",
+    "money_bait"
+   ]
+  ]
+ },
+ {
+  "k": "s",
+  "l": "de",
+  "f": "synthetic",
+  "a": "WhatsApp",
+  "s": "{DEM}",
+  "m": [
+   [
+    "Hi, wir suchen Leute für einfache Remote-Aufgaben, 80 € pro Stunde, keine Erfahrung nötig. Schreib mir auf WhatsApp für Details 😊",
+    "money_bait"
+   ]
+  ]
+ },
+ {
+  "k": "s",
+  "l": "en",
+  "f": "synthetic",
+  "a": "Messages",
+  "s": "{US}",
+  "m": [
+   [
+    "Hi Jennifer, it's Amy from the gallery opening. Are you free for coffee this week?",
+    "suspicious"
+   ]
+  ]
+ },
+ {
+  "k": "s",
+  "l": "de",
+  "f": "synthetic",
+  "a": "Messages",
+  "s": "{DEM}",
+  "m": [
+   [
+    "Hallo, ist das noch die Nummer von Herrn Wagner? Ich wollte mich wegen der Wohnung melden",
+    "suspicious"
+   ]
+  ]
+ },
+ {
+  "k": "s",
+  "l": "en",
+  "f": "synthetic",
+  "a": "Messages",
+  "s": "{UKM}",
+  "m": [
+   [
+    "Hi Dad, this is my new number, save it 😊",
+    "suspicious"
+   ]
+  ]
+ },
+ {
+  "k": "s",
+  "l": "de",
+  "f": "synthetic",
+  "a": "WhatsApp",
+  "s": "{DEM}",
+  "m": [
+   [
+    "Hallo Mama, ich hab eine neue Nummer. Die alte geht nicht mehr",
+    "suspicious"
+   ]
+  ]
+ },
+ {
+  "k": "s",
+  "l": "en",
+  "f": "synthetic",
+  "a": "Messages",
+  "s": "{UKM}",
+  "m": [
+   [
+    "Saw this and thought of you 😂 is.gd/Kq7vWz",
+    "suspicious"
+   ]
+  ]
+ },
+ {
+  "k": "s",
+  "l": "de",
+  "f": "synthetic",
+  "a": "Messages",
+  "s": "{DEM}",
+  "m": [
+   [
+    "Lass uns auf Telegram weiterschreiben, da bin ich öfter: t.me/marie_berlin91",
+    "suspicious"
+   ]
+  ]
+ },
+ {
+  "k": "s",
+  "l": "en",
+  "f": "synthetic",
+  "a": "Messages",
+  "s": "{UKL}",
+  "m": [
+   [
+    "Hi, sorry I missed your call. Ring me back on {PREMUK} when you can",
+    "suspicious"
+   ]
+  ]
+ },
+ {
+  "k": "s",
+  "l": "de",
+  "f": "synthetic",
+  "a": "Messages",
+  "s": "{DEM}",
+  "m": [
+   [
+    "Hallo, wir hatten letztes Jahr auf dem Festival geredet, erinnerst du dich? 😊",
+    "suspicious"
+   ]
+  ]
+ },
+ {
+  "k": "s",
+  "l": "en",
+  "f": "synthetic",
+  "a": "Messages",
+  "s": "Google",
+  "m": [
+   [
+    "G-517204 is your Google verification code.",
+    "normal"
+   ]
+  ]
+ },
+ {
+  "k": "s",
+  "l": "de",
+  "f": "synthetic",
+  "a": "Messages",
+  "s": "DHL",
+  "m": [
+   [
+    "DHL: Ihre Sendung 00340434298801276413 wird heute zugestellt. Sendungsverfolgung: dhl.de",
+    "normal"
+   ]
+  ]
+ },
+ {
+  "k": "s",
+  "l": "en",
+  "f": "synthetic",
+  "a": "Messages",
+  "s": "Mum",
+  "m": [
+   [
+    "Can you transfer me £15 for the train? I'll pay you back at the weekend x",
+    "normal"
+   ]
+  ]
+ },
+ {
+  "k": "s",
+  "l": "de",
+  "f": "synthetic",
+  "a": "WhatsApp",
+  "s": "Chef Martin Koch",
+  "m": [
+   [
+    "Bitte bis 15 Uhr die Präsentation schicken, der Kunde hat den Termin vorgezogen. Danke!",
+    "normal"
+   ]
+  ]
+ },
+ {
+  "k": "s",
+  "l": "en",
+  "f": "synthetic",
+  "a": "WhatsApp",
+  "s": "Ollie Grant",
+  "m": [
+   [
+    "here's the playlist for saturday open.spotify.com/playlist/37i9dQZF1DX0XUsuxWHRQd",
+    "normal"
+   ]
+  ]
+ },
+ {
+  "k": "s",
+  "l": "de",
+  "f": "synthetic",
+  "a": "WhatsApp",
+  "s": "Lea",
+  "m": [
+   [
+    "bin gleich da",
+    "normal"
+   ]
+  ]
+ },
+ {
+  "k": "s",
+  "l": "en",
+  "f": "synthetic",
+  "a": "Messages",
+  "s": "Sam",
+  "m": [
+   [
+    "ok 👍",
+    "normal"
+   ]
+  ]
+ },
+ {
+  "k": "s",
+  "l": "de",
+  "f": "synthetic",
+  "a": "Messages",
+  "s": "Sparkasse",
+  "m": [
+   [
+    "Sparkasse: Ihre Überweisung über 120,00 € an Stadtwerke wurde ausgeführt.",
+    "normal"
+   ]
+  ]
+ },
+ {
+  "k": "st",
+  "l": "de",
+  "f": "synthetic",
+  "a": "WhatsApp",
+  "s": "{DEM}",
+  "m": [
+   [
+    "Mama, ich bins! Hab jetzt ein anderes Handy und auch eine andere Nummer, das alte ist hin 😩",
+    "suspicious"
+   ],
+   [
+    "Alles gut bei mir, nur Stress mit der Uni. Was macht ihr so?",
+    "suspicious"
+   ],
+   [
+    "Mama, kannst du mir heute 1.250 € überweisen? Ich muss die Miete zahlen und komm nicht ins Banking. Gebe ich dir nächste Woche zurück",
+    "impersonation"
+   ]
+  ]
+ },
+ {
+  "k": "st",
+  "l": "en",
+  "f": "synthetic",
+  "a": "WhatsApp",
+  "s": "{UKM}",
+  "m": [
+   [
+    "Hi Dad, it's me, new number, phone got smashed",
+    "suspicious"
+   ],
+   [
+    "All good, just been crazy busy with work. How are you and mum?",
+    "suspicious"
+   ],
+   [
+    "Can you help me with something? I need to pay for a course today, £890, my card isn't working on this phone",
+    "impersonation"
+   ]
+  ]
+ },
+ {
+  "k": "st",
+  "l": "en",
+  "f": "synthetic",
+  "a": "Messages",
+  "s": "{US}",
+  "m": [
+   [
+    "Hi, it's Karen Whitfield. Are you at your desk?",
+    "suspicious"
+   ],
+   [
+    "I need you to pick up 6 Google Play gift cards, $100 each, for a client. Send me the codes asap",
+    "impersonation"
+   ]
+  ]
+ },
+ {
+  "k": "st",
+  "l": "en",
+  "f": "synthetic",
+  "a": "WhatsApp",
+  "s": "{UKM}",
+  "m": [
+   [
+    "Hi Mark, is the boat trip still happening Sunday?",
+    "suspicious"
+   ],
+   [
+    "Oops, wrong person sorry! You seem nice though, I'm Grace, I trade gold and crypto in Hong Kong",
+    "suspicious"
+   ],
+   [
+    "My uncle's platform gives 30% a month, you can start with £300, want the link?",
+    "money_bait"
+   ]
+  ]
+ },
+ {
+  "k": "st",
+  "l": "de",
+  "f": "synthetic",
+  "a": "Messages",
+  "s": "{DEM}",
+  "m": [
+   [
+    "Hallo, hier ist Selin aus dem Sprachkurs, Frau Neumann hat mir deine Nummer gegeben",
+    "normal"
+   ],
+   [
+    "Wollen wir am Mittwoch zusammen lernen? In der Stadtbibliothek?",
+    "normal"
+   ]
+  ]
+ },
+ {
+  "k": "st",
+  "l": "en",
+  "f": "synthetic",
+  "a": "Messages",
+  "s": "Dad",
+  "m": [
+   [
+    "Did the money for the flights come through?",
+    "normal"
+   ],
+   [
+    "Sent another £60 for the taxi, check your account",
+    "normal"
+   ]
+  ]
+ },
+ {
+  "k": "st",
+  "l": "de",
+  "f": "synthetic",
+  "a": "Messages",
+  "s": "DHL",
+  "m": [
+   [
+    "DHL: Ihr Paket kommt heute zwischen 10 und 12 Uhr.",
+    "normal"
+   ],
+   [
+    "DHL: Zustellung gescheitert. Bitte Versandkosten von 0,99 € nachzahlen: dhl.de-sendung.top/x",
+    "phishing"
+   ]
+  ]
+ },
+ {
+  "k": "st",
+  "l": "de",
+  "f": "synthetic",
+  "a": "WhatsApp",
+  "s": "Chef Jan Vogel",
+  "m": [
+   [
+    "Bist du heute im Büro?",
+    "normal"
+   ],
+   [
+    "Kannst du der Kundin schnell das Angebot schicken? Liegt hier: docs.google.com/document/d/1qT7vRk2xLm Danke dir!",
+    "normal"
+   ]
+  ]
+ }
+]

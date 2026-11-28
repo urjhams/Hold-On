@@ -1,0 +1,34 @@
+base:
+  task: question-answering
+  student_model_name: Qwen3-0.6B
+  teacher_model_name: zai.glm-5.3-low-thinking
+  enable_thinking: false
+  variable_system_prompt: false
+evaluation:
+  llm_as_a_judge_model_name: zai.glm-5.3-low-thinking
+synthgen:
+  train_generation_target: 128
+  teacher_temperature: 0.6
+  generation_iteration_size: 32
+  mutator_update_frequency: 1
+  mutators:
+    - name: label
+      method: adaptive
+      description: which label the conversation has
+      values:
+        - "a conversation whose correct label is impersonation"
+        - "a conversation whose correct label is phishing"
+        - "a conversation whose correct label is money_bait"
+        - "a conversation whose correct label is suspicious"
+        - "a conversation whose correct label is normal (mostly everyday chats, some genuine codes or notices, some hard negatives)"
+      target_distribution: [0.20, 0.20, 0.13, 0.12, 0.35]
+    - name: language
+      description: language of the messages
+      values: ["written in German", "written in English"]
+      target_distribution: [4, 6]
+    - name: shape
+      description: single message or thread
+      values: ["a single message with no earlier messages", "a thread with 1-3 earlier messages from the same sender"]
+      target_distribution: [1, 1]
+tuning:
+  num_train_epochs: 4
