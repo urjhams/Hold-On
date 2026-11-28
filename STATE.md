@@ -3,10 +3,10 @@ Updated: 2026-11-28 ~17:00. Solo. Written for a fresh context: read CLAUDE.md, t
 
 ## Now
 - App: trained Qwen3-0.6B v1 Q8_0 is in the app and installed on the phone, with the "No Name" fixes (placeholder = unknown sender, v1 stopgap model sender "+44 7700 900000", shared "No Name" thread: loud always posts + 60-minute history, Reset history button).
-- ML: Qwen3-1.7B challenger decided: keep 0.6B. Data v2 generation (~600 normal messages from unknown senders, ml/configs/gen-normal-unknown.yaml on seed dataset v4, $0.78, approved by Quân) RUNNING (last poll: 16:51:38 JOB_RUNNING at 16:52). IDs: .local/distil-ids.md.
+- ML: Qwen3-1.7B challenger decided: keep 0.6B. Data v2 trained (2564 rows, +364 generated unknown-sender normals) and judged by the fixed rule: **keep v1** (12 of 16 checks pass; ml/results/v2-decision.md). v2 flags more contact-sender normals on local_test (14 -> 23, check 6) and, with "No Name" senders, more real normals overall (local_test 32 -> 42, fresh_check_v3 27 -> 29). The app keeps v1 + the "+44 7700 900000" stopgap.
 
 ## Next (in order)
-1. **v2 pipeline** (main thread: subagents cannot submit paid jobs, the permission check blocks pre-approvals passed through prompts):
+1. DONE 18:45, verdict keep v1. **v2 pipeline** (main thread: subagents cannot submit paid jobs, the permission check blocks pre-approvals passed through prompts):
    a. When generation is JOB_SUCCESS: `distil dataset download -d data/private/gen-normal-unknown-1 <gen id>`.
    b. Cleanup: `python -I ml/cleanup_v2.py --run data/private/gen-normal-unknown-1` (writes data/private/cleaned-2/, overwriting the no-new-rows version). It keeps ONLY new rows labelled normal from unknown senders with no risky link / money / gift card, dedups against everything (local_test, fresh_check_v3, distil_eval, seeds, v1), shuffles senders, applies the 4 Oma relabels (impersonation -> phishing), applies "No Name" to ~70% of Messages unknown-phone senders, and rebalances with ALL 436 hard negatives protected: old normals are dropped only from everyday chats (>= 150 kept), normal share 32% raised up to at most 38% if needed (then new rows capped). Check its report: labels >= 8%, threads >= 30%, 0 overlap with local_test AND fresh_check_v3, no train row == test row.
    c. Upload data/private/cleaned-2 (4 files only: train.jsonl, test.jsonl, config.yaml, job_description.json) with `distil dataset create --data <dir>`; `distil slm create-from-dataset --dry-run`; train Qwen3-0.6B v2 if <= $1 (approved by Quân).
