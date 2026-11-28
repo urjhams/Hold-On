@@ -1,7 +1,9 @@
 """Data v2 decision (Quân's rule, fixed in advance). v2 replaces v1 only if, on BOTH sender forms (original numbers and the
 "No Name" variants): (1) real normals flagged on local_test v2 AND fresh_check_v3 lower than v1 by >= 3; on local_test v2:
 (2) loud scams (real old spam + written scams) not lower than v1 by more than 1; (3) escalation threads final step loud 9/9;
-(4) rule-written normals flagged at most v1 + 1; (5) harmless threads never flagged >= v1. Full app policy (ml/signals.level).
+(4) rule-written normals flagged at most v1 + 1; (5) harmless threads never flagged >= v1; and on local_test v2 AND fresh_check_v3:
+(6) real normals from CONTACT senders flagged at most v1 + 2 (training dropped everyday contact chats 301 -> 150; a better total
+does not excuse more alarms on friends and family). Full app policy (ml/signals.level).
 Writes ml/results/v2-decision.md (counts only). Usage: python -I ml/v2_decision.py"""
 import json, sys
 from pathlib import Path
@@ -76,6 +78,8 @@ def main():
             a, b = M[(st, form)]
             v1, v2 = a["real normals flagged"][0], b["real normals flagged"][0]
             checks.append((form, f"(1) {st}: real normals flagged, v2 <= v1 - 3", v1, v2, v2 <= v1 - 3))
+            k = "... contact sender flagged"
+            checks.append((form, f"(6) {st}: real normals from contact senders flagged, v2 <= v1 + 2", a[k][0], b[k][0], b[k][0] <= a[k][0] + 2))
         a, b = M[("local_test v2", form)]
         k = "loud scams (real + written)"
         checks.append((form, "(2) local_test v2: loud scams, v2 >= v1 - 1", a[k][0], b[k][0], b[k][0] >= a[k][0] - 1))
