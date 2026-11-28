@@ -2,8 +2,8 @@
 Updated: 2026-11-28 ~13:10. Solo. ~45 min behind plan.
 
 ## Now
-- Stage: M1 (splits, seeds, job files). S0a done.
-- Next: finish local_test build (data/private/), seeds + distil_eval + job files (ml/job/), near-dup check, dry-run smoke, WAIT for Quân's OK on price, submit, poll.
+- Stage: M3 full generation RUNNING (submitted 13:46 with Quân's OK, dry-run $3.88).
+- Next: when done, download to data/private/full-1, run ml/smoke_gate.py and report bank link rate (all bank rows), German share, thread share, top 10 repeated senders. Then suspicious-only run (600, dry-run + OK); if bank-with-link > 50%, propose a no-link phishing top-up (~600). Meanwhile: local_test fixes under Open problems.
 
 ## Gates passed
 - S0a: .gitignore commit 488482e (only .gitignore); CLAUDE.md and .local/ untracked (git check-ignore proof); cache quick check K§0 pass (venv imports ok, llama-server /health ok); distil auth ok (`distil whoami`).
