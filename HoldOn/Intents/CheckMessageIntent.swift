@@ -41,7 +41,10 @@ struct CheckMessageIntent: AppIntent {
         let derived = SenderDerivation.derive(sender: sender, title: title)
         RunLog.write(["event": "input", "source": "intent", "title_chars": "\(title?.count ?? -1)", "subtitle_chars": "\(subtitle?.count ?? -1)",
                       "title_is_sender": "\(title.map { Senders.normalised($0) == Senders.normalised(sender) } ?? false)",
-                      "sender_source": derived.source.rawValue])
+                      "sender_source": derived.source.rawValue,
+                      // Shapes only (letters -> a/A, digits -> 9, punctuation kept): shows the trigger's format, never its content.
+                      "title_shape": Self.shape(title), "subtitle_shape": Self.shape(subtitle), "sender_shape": Self.shape(sender),
+                      "body_head_shape": Self.shape(String(body.prefix(24)))])
         RunLog.write(ContactsProbe.probe())   // section 6c probe ONLY (no contact data logged)
         return .result(value: await Self.check(app: app, sender: derived.sender, body: body))
     }
@@ -174,6 +177,11 @@ struct CheckMessageIntent: AppIntent {
             c.button = DKCopy(.current).notificationButton(.callSavedContact(name: name, phoneNumber: ""))
         }
         return c
+    }
+
+    static func shape(_ s: String?) -> String {
+        guard let s else { return "nil" }
+        return String(s.prefix(40).map { $0.isLetter ? ($0.isUppercase ? "A" : "a") : $0.isNumber ? "9" : $0 })
     }
 
     static func signalSummary(_ s: Signals) -> String {

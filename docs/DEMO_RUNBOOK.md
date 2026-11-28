@@ -27,9 +27,9 @@ leads anywhere real, and nobody taps a link during the demo.
 
 | # | From / channel | Send (exact) | Must appear on the Demo iPhone |
 |---|---|---|---|
-| 1 | Sender phone, iMessage or SMS (no link) | a) "Hallo Mama, ich bin's, Lena. Das ist meine neue Nummer, mein Handy ist kaputt." | QUIET note with "Claims to be Lena: call Lena on the number you saved" + button "Call on the saved number" |
+| 1 | Sender phone, iMessage or SMS (no link) | a) "Hallo Mama, ich bin's, Lena. Das ist meine neue Nummer, mein Handy ist kaputt." | QUIET note "Is this really Lena?" with "Call Lena on the number you saved." + button "Call Lena" (long-press) |
 | | wait ~20 s | b) "Wie geht es dir? Hab dich lieb" | NO new alert (level unchanged) |
-| | wait ~20 s | c) "Kannst du mir heute noch 1.450 € überweisen? Ist dringend, erkläre es dir später" | LOUD time-sensitive alert, quotes "Earlier: Hallo Mama, ich bin's, Lena…", same Lena line + call button (dials Lena's SAVED number) |
+| | wait ~20 s | c) "Kannst du mir heute noch 1.450 € überweisen? Ist dringend, erkläre es dir später" | LOUD time-sensitive alert "Is this really Lena?": excerpt, "Call Lena on the number you saved.", "Earlier: „Hallo Mama, ich bin's, Lena…“" on line 4 + call button on long-press (dials Lena's SAVED number) |
 | 2 | Sender phone, SMS or iMessage (no link) | "Hi, it's Michael Brandt. Are you at your desk? I need 4 Apple gift cards for a client today, I'll pay you back" | LOUD alert (gift card + unknown sender) + "Claims to be Michael Brandt" + call button |
 | 3 | Sender phone, **iMessage or WhatsApp only** (link) | a) "DHL: Ihre Sendung kommt morgen zwischen 10 und 14 Uhr. Sendungsverfolgung: dhl.de/sendungsverfolgung" | nothing loud (official link) |
 | | same sender, ~20 s later | b) "DHL: Zustellung fehlgeschlagen. Neue Zustellung buchen: dhl.de-zustellung.top/a7" | LOUD "Risky link…" alert (safety rule) |
