@@ -22,6 +22,8 @@ enum DKMap {
         // Section 6d: a saved contact with an untrusted model only alerts on a deterministic signal. Don't show the guess.
         if !modelTrusted && signals.senderKind == .contact && reason != .normal && reason != .untrustedNoSignal { return .signalOnly }
         switch reason {
+        case .groupLinkRule: return .riskyLink(brand: nil)
+        case .groupNoModel: return .nothingFound
         case .riskyLinkUnknownSender: return .riskyLink(brand: signals.senderKind == .brand ? Senders.normalised(sender) : nil)
         case .suspiciousStrongSignal, .untrustedStrongSignal:
             return claimedContact != nil ? .impersonation(claimedContact: claimedContact) : .strangerAsksForMoney

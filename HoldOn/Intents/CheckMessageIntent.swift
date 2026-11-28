@@ -46,13 +46,15 @@ struct CheckMessageIntent: AppIntent {
                       "title_shape": Self.shape(title), "subtitle_shape": Self.shape(subtitle), "sender_shape": Self.shape(sender),
                       "body_head_shape": Self.shape(String(body.prefix(24)))])
         RunLog.write(ContactsProbe.probe())   // section 6c probe ONLY (no contact data logged)
-        return .result(value: await Self.check(app: app, sender: derived.sender, body: body))
+        let group = GroupDetection.groupName(app: app, title: title, subtitle: subtitle, sender: sender)
+        return .result(value: await Self.check(app: app, sender: derived.sender, body: body, group: group))
     }
 
     /// pre-filter -> history -> prompt -> model -> signals -> policy -> history update -> notification.
-    static func check(app rawApp: String, sender: String, body: String, now: Date = Date()) async -> String {
+    static func check(app rawApp: String, sender: String, body: String, group: String? = nil, now: Date = Date()) async -> String {
         await mutex.lock()
         defer { Task { await mutex.unlock() } }
+        if let group { return await checkGroup(app: normalisedApp(rawApp), group: group, body: body, now: now) }
         return await checkLocked(app: rawApp, sender: sender, body: body, now: now)
     }
 
@@ -131,6 +133,31 @@ struct CheckMessageIntent: AppIntent {
             if Notifier.debugEveryCheck { await Notifier.postDebug(label: "error", totalMs: 0, sender: sender, body: "\(error)") }
             return "error"
         }
+    }
+
+    /// Group chat (CLAUDE.md §3): never sent to the model, no contacts; only the risky-link rule. History key = the group.
+    private static func checkGroup(app: String, group: String, body: String, now: Date) async -> String {
+        let key = "group:" + group
+        let base = ["source": "intent", "app": app, "sender_hash": shortHash(key), "body_chars": "\(body.count)", "group": "true"]
+        if case .skip(let why) = PreFilter.decide(body) {
+            RunLog.write(base.merging(["event": "skip", "reason": why]) { $1 })
+            return "skip"
+        }
+        let signals = SignalExtractor.extract(body: body, sender: key)
+        let state = await history.state(app: app, sender: key, now: now)
+        let d = AlertPolicy.group(signals: signals, state: state)
+        try? await history.record(app: app, sender: key, body: body, level: d.level, now: now)
+        RunLog.write(base.merging(["event": "done", "label": "none", "level": "\(d.level)", "prev_level": "\(state.level)", "reason": d.reason.rawValue,
+                                   "posted": "\(d.post)", "signals": signalSummary(signals)]) { $1 })
+        let status = DKMap.status(level: d.level, gate: nil, isGroup: true, skip: nil, failed: false)
+        let verdict = DKMap.verdict(label: .normal, reason: d.reason, signals: signals, sender: key, claimedContact: nil)
+        let row = ResultsStore.makeRow(sender: group, app: app, body: body, status: status, verdict: verdict)
+        ResultsStore.add(ResultEntry(row: row, app: app, senderKey: key, contactID: nil))
+        guard d.post, let content = DKNotificationCopy.make(verdict: verdict, status: status, sender: group, body: body, earlier: nil,
+                                                           action: .dontOpenLink) else { return "group" }
+        await Notifier.postAlert(level: d.level, content: content, threadID: key, resultID: row.id, contactID: nil)
+        RunLog.write(["event": "posted", "source": "intent", "level": "\(d.level)"])
+        return "group"
     }
 
     /// The deterministic safety rule is a second line of defence: it still runs when the model cannot (CLAUDE.md §6, §11).

@@ -17,6 +17,9 @@ public enum AlertPolicy {
         case untrustedCapped = "untrusted_capped"
         case untrustedNoSignal = "untrusted_no_signal"
         case contactNoSignal = "contact_no_signal"
+        // Group chats (CLAUDE.md §3): never sent to the model; only the risky-link rule runs.
+        case groupLinkRule = "group_link_rule"
+        case groupNoModel = "group_no_model"
     }
 
     public struct Decision: Equatable, Sendable {
@@ -29,6 +32,13 @@ public enum AlertPolicy {
     /// `modelTrusted` = false (section 6d): text not German/English or very short, so the label is a guess.
     /// `contactNeedsSignal`: the section 6d candidate rule, SAFE variant: a trusted contact's `suspicious` label needs a
     /// deterministic signal to post its quiet note; scam labels stay loud (cannot lose a loud alert by construction).
+    /// Group chat: no model (no group data in training). A risky link from anyone in the group is LOUD; nothing else alerts.
+    /// `state` is the group's own history key, so the same group does not re-alert at the same level.
+    public static func group(signals: Signals, state: SenderState) -> Decision {
+        let level: AlertLevel = signals.hasRiskyLink ? .loud : .none
+        return Decision(level: level, reason: level == .loud ? .groupLinkRule : .groupNoModel, post: level > state.level, quote: nil)
+    }
+
     public static func level(label: Label, signals: Signals, modelTrusted: Bool = true, contactNeedsSignal: Bool = false) -> (AlertLevel, Reason) {
         if signals.hasRiskyLink && signals.senderIsUnknown { return (.loud, .riskyLinkUnknownSender) }
         if !modelTrusted && signals.senderIsUnknown {
