@@ -1,0 +1,92 @@
+# Handoff: DesignKit → main session
+
+Branch `design`. All new files; no existing file was edited. Everything compiles with Swift 6 / iOS 27, and the adapter
+compiles against main's current `HoldOnCore` (checked at main 8366c14 + working tree, Sat 19:20).
+
+## Files
+
+| File | What |
+|---|---|
+| `HoldOn/DesignKit/DKViewData.swift` | Plain view-data types (below). Codable where useful for persistence. |
+| `HoldOn/DesignKit/DKCopy.swift` | All copy, EN + DE. `DKNotificationCopy.make(...)` builds title, subtitle, body and an optional button. |
+| `HoldOn/DesignKit/DKTheme.swift` | Level colours (AA contrast), level badge, chip, wrap layout, `dkLanguage` environment value. |
+| `HoldOn/DesignKit/DKConversationDetailView.swift` | Detail screen + timeline row. Previews: loud EN, loud DE dark, quiet, DHL, not judged, XXXL. |
+| `HoldOn/DesignKit/DKResultsListView.swift` | Results list, newest first, honest skipped / untrusted rows, empty state. |
+| `HoldOn/DesignKit/DKOnboardingView.swift` | 7 onboarding pages + `DKNotificationBanner` (lock-screen-style preview). |
+| `HoldOn/DesignKit/DKAppGlyph.swift` | The icon drawing (also used in onboarding). |
+| `HoldOn/DesignKit/DKNotificationCopyPreview.swift` | Every notification case, EN + DE, for review. |
+| `HoldOn/DesignKit/DKMockData.swift` | Section 9 scenarios as mock data (fictional UK drama-range numbers). |
+| `HoldOn/DesignKit/Adapter/DKMap.swift` | **HoldOnCore → DesignKit mapping** (imports HoldOnCore). Use this instead of writing your own. |
+| `HoldOn/DesignKit/Checks/DKCopyChecks.swift` | `#if DEBUG` assert checks: never "safe", no "DHL: DHL:", action on line 2, ≤ 80 chars per line, no notification for "nothing found". Call `DKCopyChecks.run()` from a test. |
+| `design/AppIcon/AppIcon-1024.png` | 1024 px, no alpha. Phase 3 replaces it with the polished set. |
+| `design/screenshots/*.png` | iPhone 13 simulator (iOS 27.2) screenshots of every screen. |
+| `design/DESIGN.md` | Decisions and why. |
+
+## View-data types
+
+```swift
+enum DKLevel { case none, quiet, loud }
+enum DKStatus { case level(DKLevel, rulesOnly: DKRulesOnly? = nil)   // rulesOnly: groupChat | languageNotSupported | tooShort
+                case notChecked(DKNotChecked)                        // groupChat | noText | checkFailed
+                case notJudged(DKNotJudged) }                        // languageNotSupported | tooShort
+enum DKVerdict { case impersonation(claimedContact: String?), phishing, moneyBait, strangerAsksForMoney,
+                 riskyLink(brand: String?), signalOnly, suspicious, nothingFound }
+enum DKFact { case notInContacts, brandNameCanBeFaked(String), claimsToBe(String), newNumber, asksForMoney, giftCards,
+              asksForCode, personalData, callbackNumber, riskyLink }
+enum DKAction { case callSavedContact(name: String, phoneNumber: String), callNumberYouKnow, useOfficialApp(brand: String?),
+                dontOpenLink, neverPayToReceive, holdOffMoneyAndCodes, none }
+struct DKHighlight { var location: Int; var length: Int }            // UTF-16, same as HoldOnCore.Span
+struct DKMessage { id, text, date, status: DKStatus, highlights: [DKHighlight], isTurningPoint, isNew }
+struct DKConversationDetail { sender: String?, app: DKApp, isGroup, status, verdict, facts, messages (oldest first), action }
+struct DKResultRow: Codable { id, sender: String?, app, isGroup, date, excerpt, status, verdict }
+struct DKOnboardingState { notifications: DKPermission, timeSensitiveOn, contacts: DKPermission, shortcutAdded }
+```
+
+`sender == nil` means a placeholder ("No Name"); the UI then says "Unknown sender" / "Unbekannter Absender".
+
+## What the main session must map (all in `DKMap`)
+
+| DesignKit | From HoldOnCore / app | Function |
+|---|---|---|
+| `DKLevel` | `AlertLevel` | `DKMap.level` |
+| `DKStatus` | `AlertLevel` + `ConfidenceGate.Result` + group flag + `PreFilter` skip reason + model error | `DKMap.status(level:gate:isGroup:skip:failed:)` |
+| `DKVerdict` | `Label` + `AlertPolicy.Reason` + `Signals` + sender + claimed contact (6c) + `gate.trusted` | `DKMap.verdict(...)` |
+| `DKFact`s | `Signals` (+ senderKind, claimed contact) | `DKMap.facts(...)` |
+| `DKAction` | verdict + level + saved contact (name + **saved** number) or nil | `DKMap.action(...)` |
+| `DKMessage`s | `SenderState.messages` **after** `history.record` (last = new), highlights recomputed with `SignalExtractor` | `DKMap.messages(_:sender:)` |
+| Notification | `DKNotificationCopy.make(verdict:status:sender:body:earlier:action:lang:)` → set `title`, `subtitle`, `body`; `earlier` = `Decision.quote` | replaces `Notifier.title/action` |
+
+Wiring notes:
+1. **Results list needs a small store.** History keeps no skipped checks. Append one `DKResultRow` per intent run
+   (including skips, groups and untrusted checks; cap it, e.g. 50 rows) to a JSON file with
+   `completeUntilFirstUserAuthentication`. It contains message excerpts, so never log it.
+2. **Tapping a notification** should open `DKConversationDetailView`: put the history key in `userInfo`; the delegate
+   already exists.
+3. **Contacts (6c):** pass `savedContact` only when the claimed name matched a saved contact. Use the SAVED number, never
+   one from the message. If contacts cannot be read in the locked intent, pass nil in the background (the notification
+   says "First call them on a number you know") and match only when the detail screen opens. Contact data must never go
+   into `DKResultRow`, logs or history.
+4. **Language:** the default follows the phone (`DKLanguage.current`). Override with `.environment(\.dkLanguage, .de)`.
+5. **Notification button:** `Content.button` ("Call Lena") is optional. Register a `UNNotificationCategory` only if the
+   background contact read is proven.
+6. **App icon:** drop `design/AppIcon/AppIcon-1024.png` into `Assets.xcassets/AppIcon.appiconset` (single-size 1024).
+7. **To verify on the phone before freezing copy:** the exact iOS 27 names for "Screen Unknown Senders" (DE: „Unbekannte
+   Absender:innen überprüfen“) and the Shortcuts trigger "Notification" / „Mitteilung“ (WS0). Onboarding automation
+   steps show labelled placeholders: pass real screenshots via `automationShots:`.
+
+## Screenshots (iPhone 13, iOS 27.2)
+
+| | | |
+|---|---|---|
+| ![](screenshots/detail-loud-en.png) | ![](screenshots/detail-loud-de-dark.png) | ![](screenshots/detail-loud-ax3.png) |
+| Loud, contact match | DE, dark | Accessibility XXL: action stays on screen 1 |
+| ![](screenshots/detail-quiet.png) | ![](screenshots/detail-dhl-de.png) | ![](screenshots/detail-group-dark.png) |
+| Quiet note | Spoofed DHL, DE | Group risky link, dark |
+| ![](screenshots/detail-notjudged.png) | ![](screenshots/results-en.png) | ![](screenshots/results-de-dark.png) |
+| Not judged | Results list | Results DE dark |
+| ![](screenshots/onboarding-0-welcome.png) | ![](screenshots/onboarding-1-warnings-de.png) | ![](screenshots/onboarding-2-contacts.png) |
+| Welcome | Warnings (DE) | Contacts (optional) |
+| ![](screenshots/onboarding-4-automation.png) | ![](screenshots/onboarding-5-unknown-senders-dark.png) | ![](screenshots/onboarding-6-done.png) |
+| Automation steps | Unknown senders trade-off | Honest "Almost done" |
+| ![](screenshots/notifications-en.png) | ![](screenshots/notifications-de.png) | ![](AppIcon/AppIcon-1024.png) |
+| Notification copy EN | Notification copy DE | App icon |
