@@ -1,10 +1,42 @@
 # STATE (Hold On, Big Berlin Hack)
-Updated: 2026-11-28 ~16:45. Solo.
+Updated: 2026-11-28 ~17:00. Solo. Written for a fresh context: read CLAUDE.md, then this file, then continue from "Next".
 
 ## Now
-- URGENT finding handled: the iOS 27 notification trigger passes the literal "No Name" as Sender for an unknown number (proven from the run-log hash of the UK test SMS). Fixed: placeholders count as UNKNOWN (safety rule + strong signal fire); v1 stopgap model sender "+44 7700 900000" for placeholders; shared "No Name" thread: loud always posts, 60-minute history; Reset history button. All installed on the phone.
-- WAITING for Quân: (1) Shortcuts test whether the Sender variable carries a phone number (steps in the chat); (2) one real end-to-end message from an unknown sender, phone locked (the earlier iMessage never reached the intent: no run logged).
-- ML: 1.7B challenger decided (keep 0.6B). Data v2: generation of ~600 unknown-sender normals submitted by the main thread (16:55, $0.78, Quân's pre-approval; the subagent's submit was blocked by the permission check). Next: cleanup_v2 with the new rows -> upload -> train 0.6B v2 (pre-approved <= $1) -> M5 -> ml/v2_decision.py.
+- App: trained Qwen3-0.6B v1 Q8_0 is in the app and installed on the phone, with the "No Name" fixes (placeholder = unknown sender, v1 stopgap model sender "+44 7700 900000", shared "No Name" thread: loud always posts + 60-minute history, Reset history button).
+- ML: Qwen3-1.7B challenger decided: keep 0.6B. Data v2 generation (~600 normal messages from unknown senders, ml/configs/gen-normal-unknown.yaml on seed dataset v4, $0.78, approved by Quân) RUNNING (last poll: 16:51:38 JOB_RUNNING at 16:52). IDs: .local/distil-ids.md.
+
+## Next (in order)
+1. **v2 pipeline** (main thread: subagents cannot submit paid jobs, the permission check blocks pre-approvals passed through prompts):
+   a. When generation is JOB_SUCCESS: `distil dataset download -d data/private/gen-normal-unknown-1 <gen id>`.
+   b. Cleanup: `python -I ml/cleanup_v2.py --run data/private/gen-normal-unknown-1` (writes data/private/cleaned-2/, overwriting the no-new-rows version). It keeps ONLY new rows labelled normal from unknown senders with no risky link / money / gift card, dedups against everything (local_test, fresh_check_v3, distil_eval, seeds, v1), shuffles senders, applies the 4 Oma relabels (impersonation -> phishing), applies "No Name" to ~70% of Messages unknown-phone senders, and rebalances with ALL 436 hard negatives protected: old normals are dropped only from everyday chats (>= 150 kept), normal share 32% raised up to at most 38% if needed (then new rows capped). Check its report: labels >= 8%, threads >= 30%, 0 overlap with local_test AND fresh_check_v3, no train row == test row.
+   c. Upload data/private/cleaned-2 (4 files only: train.jsonl, test.jsonl, config.yaml, job_description.json) with `distil dataset create --data <dir>`; `distil slm create-from-dataset --dry-run`; train Qwen3-0.6B v2 if <= $1 (approved by Quân).
+   d. M5 v2: `python -I ml/merge_convert.py <slm> ~/Downloads/bbh-cache/models/qwen3-0.6b-hf scam-qwen3-0.6b-v2 --q8-only`; model_client system prompt == task_description; `ml/replay_llama.py --parity` on local_test v2 (must be 324/324) -> ml/results/trained-qwen3-0.6b-v2-q8_0.local_test-v2.jsonl. ONLY THEN replay v1 AND v2 on data/private/fresh_check_v3.jsonl and on the "No Name" forms data/private/local_test_v2_nn.jsonl + data/private/fresh_check_v3_nn.jsonl (`--test`); move *.server.log out of ml/results.
+   e. Decision: `python -I ml/v2_decision.py` -> ml/results/v2-decision.md. ACCEPTANCE RULE (fixed in advance; every check must pass on BOTH sender forms, original numbers and "No Name", on every set where it applies): v2 replaces v1 only if (1) real normals flagged (full app policy) lower than v1 by >= 3 on BOTH local_test v2 and fresh_check_v3; and on local_test v2: (2) loud scams (real old spam + written scams) not lower than v1 by more than 1, (3) escalation threads final step loud 9/9, (4) rule-written normals flagged rise above v1 by at most 1, (5) harmless threads never flagged >= v1 (7 of 10). Otherwise keep v1.
+   f. If v2 wins: bundle it (scripts/vendor_model.sh models/scam-qwen3-0.6b-v2-Q8_0.gguf), set CheckMessageIntent.modelSenderForPlaceholder = nil (v2 is trained on "No Name"), rebuild device_cases (ml/make_device_cases.py with a Mac replay of v2), on-device parity + demo scenarios, commit.
+2. Phone tests with Quân (see Waiting).
+3. A4: UI (detail screen, results list, onboarding), real app icon, notification copy fixes. Feature freeze 22:00.
+4. Raw video clips per demo scenario (Reset history before each), then an iPhone 13 benchmark (latency, memory).
+
+## Waiting on Quân
+- Shortcuts test: does the trigger's Sender yield a phone number (Get Details of Contacts -> Phone Number, or a Title / property of the Sender variable)? If yes: pass the number into Check Message's Sender and update the automation steps.
+- One real message from a NON-contact, phone locked -> pull runs.jsonl and show the logged sender_kind / sender_placeholder and the result.
+- Check Messages "Filter / Screen Unknown Senders": the iMessage sent ~16:20 never triggered the automation (no intent run logged), while the Vonage SMS did.
+
+## Known issues
+- Vonage SMS from the rented UK number shows the +44 sender in Messages, but the notification trigger passes "No Name" (proven from the run-log hash). Unknown senders cannot be told apart unless the number route works (README "Known limits").
+- App icon missing (blank placeholder).
+- Notification body duplicates brand prefixes ("DHL: DHL: ..."): Notifier builds "<sender>: <excerpt>" and the message already starts with "DHL:". Fix in A4 (drop the sender prefix when the body starts with it).
+- Link matcher v2 has no clean rule-alone score (needs a new fresh link set).
+
+## Pitch facts so far (counts, our own Saturday data)
+- distil eval (26 rows): base 8/26 -> trained 24/26.
+- local_test v2, full policy: trained v1 loud false alarms on real normals 5 of 180 vs Gemini 3.1 Pro 7 (Gemini 4 Carbon 1); real scams loud 32 of 32; written scams 40 of 41; escalation threads 9 of 9.
+- Challenger line: "A 3x larger model (Qwen3-1.7B), same data and config, flagged more real normal texts (52 vs 48 of 180) and was 2.4x slower."
+- End-to-end finding: the iOS 27 notification trigger passes "No Name" instead of the number for unknown senders; caught on the phone from the run log and fixed (unknown-sender rules restored, shared-thread rules, model trained on "No Name" in v2).
+- Fidelity on slides: real scams are old UK prize spam (2004-2012); all German and impersonation rows are written.
+
+## Tonight plan
+phone tests -> v2 decision -> A4 UI + icon -> freeze 22:00 -> raw video clips per scenario -> iPhone 13 benchmark.
 
 ## Gates passed
 - S0a: .gitignore commit 488482e (only .gitignore); CLAUDE.md and .local/ untracked (git check-ignore proof); cache quick check K§0 pass (venv imports, llama-server /health); distil auth ok (`distil whoami`).
@@ -24,7 +56,7 @@ Updated: 2026-11-28 ~16:45. Solo.
 - M2: smoke-1 JOB_SUCCESS 13:24; gate failed 3 checks (see Numbers); Quân read 5 thread rows; smoke-2 skipped by decision.
 
 ## Running jobs
-- Qwen3-1.7B challenger training (IDs in .local/distil-ids.md).
+- Data v2 generation (~600 unknown-sender normals). IDs in .local/distil-ids.md.
 
 ## Decisions today (with reason)
 - Kept GitHub's initial commit (LICENSE, README, Xcode .gitignore): already on origin; rewriting needs a force push (not allowed). Our first commit touches only .gitignore.
