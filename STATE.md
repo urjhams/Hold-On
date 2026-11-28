@@ -2,6 +2,7 @@
 Updated: 2026-11-28 ~17:00. Solo. Written for a fresh context: read CLAUDE.md, then this file, then continue from "Next".
 
 ## Now
+- v9.2 WS1 (19:00-): items 2-3 DONE: intent takes optional Title/Subtitle (sender falls back to Title until WS0(b)); emoji-only / media-only pre-filter; no "DHL: DHL:"; confidence gate 6d (NaturalLanguage, < 3 words or not de/en = untrusted; never raises a level) measured on every test row: 0 scam rows untrusted, 0 loud scams lost (ml/results/gate-6d.md). New deterministic signals: personal data, callback number, "new number" (Swift/Python parity 1104/1104). Candidate rule (SAFE variant) behind CheckMessageIntent.contactNeedsSignal = false until item 4.
 - App: trained Qwen3-0.6B v1 Q8_0 is in the app and installed on the phone, with the "No Name" fixes (placeholder = unknown sender, v1 stopgap model sender "+44 7700 900000", shared "No Name" thread: loud always posts + 60-minute history, Reset history button).
 - ML: Qwen3-1.7B challenger decided: keep 0.6B. Data v2 trained (2564 rows, +364 generated unknown-sender normals) and judged by the fixed rule: **keep v1** (12 of 16 checks pass; ml/results/v2-decision.md). v2 flags more contact-sender normals on local_test (14 -> 23, check 6) and, with "No Name" senders, more real normals overall (local_test 32 -> 42, fresh_check_v3 27 -> 29). The app keeps v1 + the "+44 7700 900000" stopgap.
 

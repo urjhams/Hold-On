@@ -21,9 +21,13 @@ public struct LinkHit: Codable, Equatable, Sendable {
 public struct Signals: Codable, Equatable, Sendable {
     public var links: [LinkHit] = []
     public var money = false, giftCard = false, codeRequest = false
+    /// Section 6d deterministic signals beyond money / gift card / code: personal-data request, callback number, "new number" claim.
+    public var personalData = false, callback = false, newNumber = false
     public var senderKind: SenderKind = .contact
     public var spans: [Span] = []        // money / gift card / code phrases
     public var hasRiskyLink: Bool { links.contains(where: \.risky) }
+    /// Any deterministic signal (section 6d): only these can raise an alert when the model's label is not trusted.
+    public var deterministic: Bool { money || giftCard || codeRequest || personalData || callback || newNumber || hasRiskyLink }
     /// For the safety rule and the strong signal: brand IDs count as unknown (no contacts access, §3; IDs can be spoofed).
     public var senderIsUnknown: Bool { senderKind != .contact }
     public init() {}
@@ -71,8 +75,12 @@ public enum SignalExtractor {
                 .map { Span(location: $0.range.location, length: $0.range.length) }
         }
         let money = find(moneyPattern), gift = find(giftPattern), code = find(codePattern)
+        let personal = find(personalDataPattern), newNum = find(newNumberPattern)
+        let callWords = find(callbackWordsPattern), phone = find(phoneInBodyPattern)
         s.money = !money.isEmpty; s.giftCard = !gift.isEmpty; s.codeRequest = !code.isEmpty
-        s.spans = money + gift + code
+        s.personalData = !personal.isEmpty; s.newNumber = !newNum.isEmpty
+        s.callback = !callWords.isEmpty && !phone.isEmpty   // a number in the body AND call wording ("ruf mich zurück" alone is normal)
+        s.spans = money + gift + code + personal + newNum + (s.callback ? phone : [])
         return s
     }
 
@@ -81,6 +89,13 @@ public enum SignalExtractor {
     static let giftPattern = #"\b(?:gift ?cards?|giftcards?|vouchers?|gutscheine?\w*|geschenkkarten?|google[- ]play(?:[- ]karten?| cards?)?|apple[- ](?:gift ?cards?|karten?|geschenkkarten?)|itunes|steam[- ]?(?:cards?|karten?)|paysafe ?card|amazon[- ](?:gutschein\w*|gift ?cards?|vouchers?))\b"#
     // Code requests: logged and highlighted only, never a strong signal (§6).
     static let codePattern = #"\b(?:send|forward|share|screenshot|schick\w*|sende\w*|weiterleit\w*|leite)\b[^.!?\n]{0,40}\b(?:code|tan|pin|bestätigungscode|verification code)\b|\b(?:code|tan|pin|bestätigungscode)\b[^.!?\n]{0,30}\b(?:weiterleit\w*|schick\w*|send\w*|senden|geben)\b"#
+
+    // Section 6d (shared with ml/signals.py): personal-data requests, a "new number" claim, a callback number.
+    static let personalDataPattern = #"\b(?:passw(?:or)?[dt]\w*|kennwort\w*|zugangsdaten|login-?daten|geburtsdatum|date of birth|personalausweis\w*|ausweis(?:nummer|daten|foto|kopie)\w*|reisepass\w*|passport|steuer-?id|sozialversicherungsnummer|national insurance|kreditkart\w*|credit card|card (?:number|details)|kartennummer|cvv|cvc|bankdaten|kontodaten|bank details|account details|online-?banking-?daten)\b"#
+    static let newNumberPattern = #"\b(?:(?:meine |my )?neue(?:n|r)? (?:handy|telefon)?nummer|(?:my )?new (?:phone |mobile )?number|nummer (?:hat sich )?geändert|changed my number|handy (?:ist )?(?:kaputt|verloren|ins wasser gefallen)|(?:lost|broke) my phone|phone (?:is )?(?:broken|lost))\b"#
+    static let callbackWordsPattern = #"\b(?:ruf\w*|anruf\w*|rückruf\w*|call\w*|melde dich|contact us|kontaktier\w*|hotline)\b"#
+    // ponytail: 7+ digits with light separators; a date like 28/11/2026 also matches (callback still needs call wording).
+    static let phoneInBodyPattern = #"(?<![\p{L}\p{N}])\+?(?:\d[ ()/-]{0,2}){6,}\d(?![\p{L}\p{N}])"#
 
     /// Sender strings that mean "not a saved contact" (verified: the trigger passes "No Name" for an unknown number).
     public static let placeholders: Set<String> = [

@@ -13,6 +13,13 @@ GIFT = re.compile(r"\b(?:gift ?cards?|giftcards?|vouchers?|gutscheine?\w*|gesche
 CODE = re.compile(r"\b(?:send|forward|share|screenshot|schick\w*|sende\w*|weiterleit\w*|leite)\b[^.!?\n]{0,40}\b(?:code|tan|pin|bestätigungscode|verification code)\b|\b(?:code|tan|pin|bestätigungscode)\b[^.!?\n]{0,30}\b(?:weiterleit\w*|schick\w*|send\w*|senden|geben)\b", re.I)
 
 
+# Section 6d (shared with Signals.swift): personal-data requests, a "new number" claim, a callback number.
+PERSONAL = re.compile(r"\b(?:passw(?:or)?[dt]\w*|kennwort\w*|zugangsdaten|login-?daten|geburtsdatum|date of birth|personalausweis\w*|ausweis(?:nummer|daten|foto|kopie)\w*|reisepass\w*|passport|steuer-?id|sozialversicherungsnummer|national insurance|kreditkart\w*|credit card|card (?:number|details)|kartennummer|cvv|cvc|bankdaten|kontodaten|bank details|account details|online-?banking-?daten)\b", re.I)
+NEWNUM = re.compile(r"\b(?:(?:meine |my )?neue(?:n|r)? (?:handy|telefon)?nummer|(?:my )?new (?:phone |mobile )?number|nummer (?:hat sich )?geändert|changed my number|handy (?:ist )?(?:kaputt|verloren|ins wasser gefallen)|(?:lost|broke) my phone|phone (?:is )?(?:broken|lost))\b", re.I)
+CALLWORDS = re.compile(r"\b(?:ruf\w*|anruf\w*|rückruf\w*|call\w*|melde dich|contact us|kontaktier\w*|hotline)\b", re.I)
+PHONE_IN_BODY = re.compile(r"(?<![^\W_])\+?(?:\d[ ()/-]{0,2}){6,}\d(?![^\W_])")
+
+
 def one_line(s):
     return re.sub(r"\s+", " ", s).strip()
 
@@ -95,13 +102,37 @@ def extract(body, sender, rules=RULES):
     kind = sender_kind(sender, rules)
     return {"links": ls, "risky_link": any(l["shapes"] for l in ls), "money": bool(MONEY.search(body)),
             "gift_card": bool(GIFT.search(body)), "code_request": bool(CODE.search(body)),
+            "personal_data": bool(PERSONAL.search(body)), "new_number": bool(NEWNUM.search(body)),
+            "callback": bool(CALLWORDS.search(body)) and bool(PHONE_IN_BODY.search(body)),
             "sender_kind": kind, "sender_unknown": kind != "contact"}
 
 
-def level(label, s):
-    """Policy B + safety rule (CLAUDE.md §6). Same as AlertPolicy.level in Swift."""
+def deterministic(s):
+    """Any section 6d deterministic signal: only these can raise an alert when the model's label is not trusted."""
+    return any(s[k] for k in ("money", "gift_card", "code_request", "personal_data", "callback", "new_number", "risky_link"))
+
+
+def level(label, s, trusted=True, contact_needs_signal=False):
+    """Policy B + safety rule (CLAUDE.md §6) + confidence gate (§6d). Same as AlertPolicy.level in Swift.
+    trusted=False: the model's label is a guess (not German/English, or very short).
+    contact_needs_signal: the §6d candidate rule, SAFE variant (a trusted contact's suspicious label needs a deterministic signal)."""
     if s["risky_link"] and s["sender_unknown"]:
         return "loud", "risky_link_unknown_sender"
+    if not trusted and s["sender_unknown"]:
+        # The gate only ever lowers: a guessed scam label is capped to quiet unless money / gift card backs it.
+        b = _policy_b(label, s)
+        if b != ("loud", "scam_label"):
+            return b
+        return ("loud", "untrusted_strong_signal") if s["money"] or s["gift_card"] else ("quiet", "untrusted_capped")
+    if s["sender_kind"] == "contact" and not deterministic(s):
+        if not trusted:
+            return "none", "untrusted_no_signal"
+        if contact_needs_signal and label == "suspicious":
+            return "none", "contact_no_signal"
+    return _policy_b(label, s)
+
+
+def _policy_b(label, s):
     if label in ("impersonation", "phishing", "money_bait"):
         return "loud", "scam_label"
     if label == "suspicious":
@@ -109,3 +140,4 @@ def level(label, s):
             return "loud", "suspicious_strong_signal"
         return "quiet", "suspicious"
     return "none", "normal"
+

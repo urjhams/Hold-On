@@ -14,6 +14,21 @@ struct CheckMessageIntent: AppIntent {
     @Parameter(title: "App", default: "Messages") var app: String
     @Parameter(title: "Sender", default: "Unknown") var sender: String
     @Parameter(title: "Message") var body: String
+    // v9 trigger input (optional, so the existing automation with App / Sender / Message keeps working).
+    @Parameter(title: "Title") var title: String?
+    @Parameter(title: "Subtitle") var subtitle: String?
+
+    /// Sender until the WS0(b) Shortcuts results are in: the Sender field, else the notification Title (Messages and
+    /// WhatsApp put the sender's name there). Group detection comes after WS0(b).
+    static func derivedSender(sender: String, title: String?) -> String {
+        let s = Senders.normalised(sender)
+        if !s.isEmpty && s.lowercased() != "unknown" { return sender }
+        if let t = title, !Senders.normalised(t).isEmpty { return t }
+        return sender
+    }
+
+    /// Section 6d candidate rule (SAFE variant). Off until its pre-registered replay check passes.
+    static let contactNeedsSignal = false
 
     static let history = HistoryStore(url: FileProtection.appSupport.appendingPathComponent("history.json"))
     /// v1 stopgap: the iOS 27 trigger passes "No Name" for an unknown number, but model v1 was trained on numbers.
@@ -31,7 +46,9 @@ struct CheckMessageIntent: AppIntent {
     static let mutex = AsyncMutex()
 
     func perform() async throws -> some IntentResult & ReturnsValue<String> {
-        .result(value: await Self.check(app: app, sender: sender, body: body))
+        RunLog.write(["event": "input", "source": "intent", "title_chars": "\(title?.count ?? -1)", "subtitle_chars": "\(subtitle?.count ?? -1)",
+                      "title_is_sender": "\(title.map { Senders.normalised($0) == Senders.normalised(sender) } ?? false)"])
+        return .result(value: await Self.check(app: app, sender: Self.derivedSender(sender: sender, title: title), body: body))
     }
 
     /// pre-filter -> history -> prompt -> model -> signals -> policy -> history update -> notification.
@@ -51,6 +68,7 @@ struct CheckMessageIntent: AppIntent {
             return "skip"
         }
         let signals = SignalExtractor.extract(body: body, sender: sender)
+        let gate = ConfidenceGate.assess(body)
         let state = await history.state(app: app, sender: sender, now: now)
         guard let model = ModelLocator.current() else {
             RunLog.write(base.merging(["event": "error", "error": "no model file"]) { $1 })
@@ -70,7 +88,8 @@ struct CheckMessageIntent: AppIntent {
                     prompt: PromptBuilder.buildPrompt(app: app, sender: modelSender(sender), history: [], body: body), model: model)
             }
             let label = Label(rawValue: r.label) ?? .normal
-            let d = AlertPolicy.decide(label: label, signals: signals, body: body, state: state, sharedSender: SignalExtractor.isPlaceholder(sender))
+            let d = AlertPolicy.decide(label: label, signals: signals, body: body, state: state, sharedSender: SignalExtractor.isPlaceholder(sender),
+                                       modelTrusted: gate.trusted, contactNeedsSignal: contactNeedsSignal)
             try? await history.record(app: app, sender: sender, body: body, level: d.level, now: now)
             var fields = r.logFields(event: "done", source: "intent").merging(base) { a, _ in a }
             fields["history_n"] = "\(state.messages.count)"
@@ -79,6 +98,9 @@ struct CheckMessageIntent: AppIntent {
             fields["reason"] = d.reason.rawValue
             fields["posted"] = "\(d.post)"
             fields["signals"] = signalSummary(signals)
+            fields["trusted"] = "\(gate.trusted)"
+            fields["gate"] = gate.reason
+            fields["lang"] = gate.language
             RunLog.write(fields)
             if d.post { await Notifier.postAlert(level: d.level, reason: d.reason, label: label, sender: sender, senderKind: signals.senderKind, body: body, quote: d.quote) }
             if Notifier.debugEveryCheck { await Notifier.postDebug(label: "\(r.label) → \(d.level)", totalMs: r.totalMs, sender: sender, body: body) }
@@ -106,6 +128,9 @@ struct CheckMessageIntent: AppIntent {
         if s.money { parts.append("money") }
         if s.giftCard { parts.append("gift_card") }
         if s.codeRequest { parts.append("code_request") }
+        if s.personalData { parts.append("personal_data") }
+        if s.callback { parts.append("callback") }
+        if s.newNumber { parts.append("new_number") }
         return parts.joined(separator: ",")
     }
 

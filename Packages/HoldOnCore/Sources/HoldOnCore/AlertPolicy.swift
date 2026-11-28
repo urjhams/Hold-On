@@ -12,6 +12,11 @@ public enum AlertPolicy {
         case scamLabel = "scam_label"
         case suspiciousStrongSignal = "suspicious_strong_signal"
         case suspicious, normal
+        // Confidence gate (section 6d): the model's label is a guess, only deterministic signals may raise an alert.
+        case untrustedStrongSignal = "untrusted_strong_signal"
+        case untrustedCapped = "untrusted_capped"
+        case untrustedNoSignal = "untrusted_no_signal"
+        case contactNoSignal = "contact_no_signal"
     }
 
     public struct Decision: Equatable, Sendable {
@@ -21,8 +26,25 @@ public enum AlertPolicy {
         public var quote: String?      // loud alert: the message that first made the thread risky
     }
 
-    public static func level(label: Label, signals: Signals) -> (AlertLevel, Reason) {
+    /// `modelTrusted` = false (section 6d): text not German/English or very short, so the label is a guess.
+    /// `contactNeedsSignal`: the section 6d candidate rule, SAFE variant: a trusted contact's `suspicious` label needs a
+    /// deterministic signal to post its quiet note; scam labels stay loud (cannot lose a loud alert by construction).
+    public static func level(label: Label, signals: Signals, modelTrusted: Bool = true, contactNeedsSignal: Bool = false) -> (AlertLevel, Reason) {
         if signals.hasRiskyLink && signals.senderIsUnknown { return (.loud, .riskyLinkUnknownSender) }
+        if !modelTrusted && signals.senderIsUnknown {
+            // The gate only ever lowers: a guessed scam label is capped to quiet unless money / gift card backs it.
+            let b = policyB(label: label, signals: signals)
+            guard b.0 == .loud, b.1 == .scamLabel else { return b }
+            return signals.money || signals.giftCard ? (.loud, .untrustedStrongSignal) : (.quiet, .untrustedCapped)
+        }
+        if signals.senderKind == .contact && !signals.deterministic {
+            if !modelTrusted { return (.none, .untrustedNoSignal) }
+            if contactNeedsSignal && label == .suspicious { return (.none, .contactNoSignal) }
+        }
+        return policyB(label: label, signals: signals)
+    }
+
+    static func policyB(label: Label, signals: Signals) -> (AlertLevel, Reason) {
         if label.isScam { return (.loud, .scamLabel) }
         if label == .suspicious {
             // Strong signal = money or gift card + unknown sender. NOT "any link + code request" (genuine Apple/WhatsApp codes).
@@ -35,8 +57,9 @@ public enum AlertPolicy {
     /// `state` = the sender's state BEFORE this message. Never posts "safe"; posts only when the level rises.
     /// Shared placeholder sender ("No Name": every unknown number): a LOUD result always posts, because the thread may
     /// belong to a different stranger; quiet keeps the rise rule.
-    public static func decide(label: Label, signals: Signals, body: String, state: SenderState, sharedSender: Bool = false) -> Decision {
-        let (lvl, reason) = level(label: label, signals: signals)
+    public static func decide(label: Label, signals: Signals, body: String, state: SenderState, sharedSender: Bool = false,
+                              modelTrusted: Bool = true, contactNeedsSignal: Bool = false) -> Decision {
+        let (lvl, reason) = level(label: label, signals: signals, modelTrusted: modelTrusted, contactNeedsSignal: contactNeedsSignal)
         let post = lvl > state.level || (sharedSender && lvl == .loud)
         var quote: String?
         if lvl == .loud && post { quote = state.firstRisky?.text ?? body }

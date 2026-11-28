@@ -40,7 +40,7 @@ enum Notifier {
         } else {
             c.title = title(label)
         }
-        var text = "\(sender): \(excerpt(body))"
+        var text = NotificationCopy.senderLine(sender: sender, excerpt: excerpt(body))
         if let quote, quote != body { text += "\nEarlier: “\(excerpt(quote, 60))”" }
         text += "\n" + action(label, reason: reason)
         c.body = text

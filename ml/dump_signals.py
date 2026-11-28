@@ -7,5 +7,6 @@ for line in sys.stdin:
     r = json.loads(line)
     s = signals.extract(r["body"], r["sender"])
     print(json.dumps({"body": r["body"], "sender": r["sender"], "shapes": [[l["host"], l["shapes"]] for l in s["links"]],
-                      "money": s["money"], "gift_card": s["gift_card"], "code_request": s["code_request"], "kind": s["sender_kind"]},
+                      "money": s["money"], "gift_card": s["gift_card"], "code_request": s["code_request"], "kind": s["sender_kind"],
+                      "personal_data": s["personal_data"], "callback": s["callback"], "new_number": s["new_number"]},
                      ensure_ascii=False))

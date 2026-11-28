@@ -14,7 +14,10 @@ import Testing
         "Missed voice call", "Verpasster Sprachanruf", "This message was deleted", "Diese Nachricht wurde gelöscht", "Missed voice call 14:32",
     ]) func notices(_ s: String) { #expect(PreFilter.decide(s) == .skip("system_notice")) }
 
-    @Test(arguments: ["📷 Photo", "📷 Foto", "Sticker", "Sprachnachricht", "image omitted"])
+    @Test(arguments: ["👍", "😂😂😂", "❤️🙏", "?!", " 🎉 "]) func emojiOnly(_ s: String) { #expect(PreFilter.decide(s) == .skip("emoji_only")) }
+
+    @Test(arguments: ["📷 Photo", "📷 Foto", "Sticker", "Sprachnachricht", "image omitted", "\u{200E}📷 Photo", "3 Photos", "Attachment: 1 Image",
+                      "Anhang: 2 Bilder", "📎 Document", "Live location"])
     func media(_ s: String) { #expect(PreFilter.decide(s) == .skip("media_placeholder")) }
 
     @Test(arguments: [
@@ -24,7 +27,7 @@ import Testing
         "Verpasster Sprachanruf. Mailbox abhoeren: https://mailbox-telekom.top/x",
         "Liked \"Your parcel is waiting, pay at dhl-paket.top\"",
         "Loved 'Dune', you must see 'Arrival'",
-        "Liked your post? Pay the fee here first", "Hallo Mama, das ist meine neue Nummer", "ok", "👍",
+        "Liked your post? Pay the fee here first", "Hallo Mama, das ist meine neue Nummer", "ok", "👍 50€",
         "Photo of the parcel: dhl-check.top/x", "Missed call? Call back on 0137 1234567 to claim your prize",
     ]) func checked(_ s: String) { #expect(PreFilter.decide(s) == .check) }
 }
