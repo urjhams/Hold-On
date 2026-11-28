@@ -20,6 +20,8 @@ Updated: 2026-11-28 ~13:10. Solo. ~45 min behind plan.
 - Team ID and UDID live in .local/apple.env (never printed into files).
 - STATE.md: a helper bug wrote STATE updates to .local/ between 13:25 and 13:46; fixed, root file is the only copy now.
 
+- local_test v2 (13:55, before any model replay): 60 real scams hand-labelled by the task definitions (37 kept, 23 dropped as marketing/ham: LABEL_OVERRIDE in ml/build_data.py); every 3rd real normal gets an unknown sender (60 of 180) so the sender line no longer leaks the label; 4 rows that paraphrased seeds rewritten. Train/test JSONL byte-identical to the uploaded v4 (md5 checked).
+
 ## Numbers measured (counts)
 - Mishra & Soni CSV: 5,971 rows (4,844 ham, 638 smishing, 489 spam per K§0).
 - local_test handwritten rows: 107 (before real rows are added).
