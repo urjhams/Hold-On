@@ -1,0 +1,71 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Hold On · architecture</title>
+<link rel="stylesheet" href="s1.css"><style>
+body{width:1600px;height:900px;overflow:hidden;background:var(--bg);position:relative}
+h1{position:absolute;left:48px;top:34px;font-size:34px;letter-spacing:-.5px}
+.sub{position:absolute;left:48px;top:82px;font-size:18px;color:var(--neutral)}
+.zero{position:absolute;right:40px;top:30px;background:var(--brand);color:#fff;border-radius:22px;padding:14px 22px;display:flex;gap:14px;align-items:center;box-shadow:0 10px 26px #3730A340}
+.zero b{font-size:30px;letter-spacing:-.3px;display:block}.zero small{font-size:15px;opacity:.85}
+.phoneb{position:absolute;left:330px;top:136px;width:1236px;height:736px;border:2.5px solid var(--brand);border-radius:44px;background:#ffffff80}
+.phoneb .lbl{position:absolute;left:28px;top:-15px;background:var(--bg);padding:0 10px;color:var(--brand);font-weight:700;font-size:17px}
+.box{position:absolute;background:var(--surface);border-radius:18px;padding:14px 16px;box-shadow:0 1px 3px #0001,0 0 0 1px #0000000d}
+.box h3{font-size:18px;margin-bottom:5px;display:flex;align-items:center;gap:8px}
+.box p{font-size:14px;line-height:1.35;color:#3A3A3C}
+.n{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:50%;background:#3730A31a;color:var(--brand);font-size:13px;font-weight:800;flex:none}
+.model{background:var(--brand);color:#fff}.model p{color:#E4E4FF}.model .n{background:#ffffff2a;color:#fff}
+.model .big{font-size:26px;font-weight:800;letter-spacing:-.3px}
+.group{position:absolute;border:1.5px dashed #3730A355;border-radius:22px}
+.group .gl{position:absolute;left:18px;top:-11px;background:#f8f8fb;padding:0 8px;font-size:13px;font-weight:700;color:var(--brand);text-transform:uppercase;letter-spacing:.5px}
+.out{border-left:6px solid}
+.out.loud{border-color:var(--loud)}.out.loud h3{color:var(--loud)}
+.out.quiet{border-color:var(--quiet)}.out.quiet h3{color:var(--quiet)}
+.out.none{border-color:#8E8E93}.out.none h3{color:var(--neutral)}
+.ext{background:#fff}
+.msg{display:inline-block;background:#E9E9EB;border-radius:16px;padding:8px 12px;font-size:14px;margin-top:6px}
+.cloud{position:absolute;left:40px;top:560px;width:250px;text-align:center;color:var(--neutral);font-size:15px;line-height:1.4}
+.checks{list-style:none;font-size:14.5px;line-height:1.4;color:#2c2c2e}.checks li{margin-bottom:9px;padding-left:20px;text-indent:-20px}.checks li::before{content:"✓  ";color:var(--action);font-weight:800}
+svg.arrows{position:absolute;left:0;top:0;width:1600px;height:900px;pointer-events:none}
+</style></head><body>
+<h1>How Hold On checks a message</h1>
+<div class="sub">Every step runs on the iPhone, in the background, even when it is locked and offline.</div>
+<div class="zero"><svg width="44" height="44" viewBox="0 0 44 44"><path d="M8 18a20 20 0 0 1 28 0M13 24a13 13 0 0 1 18 0M18 30a6 6 0 0 1 8 0" stroke="#fff" stroke-width="3.2" fill="none" stroke-linecap="round"/><circle cx="22" cy="35" r="2.6" fill="#fff"/><line x1="6" y1="40" x2="38" y2="6" stroke="#FFB020" stroke-width="3.6" stroke-linecap="round"/></svg><div><b>0 bytes leave the phone</b><small>No server · no cloud API · no network code in the app</small></div></div>
+
+<div class="box ext" style="left:40px;top:250px;width:260px;height:150px"><h3>Incoming message</h3><p>SMS, iMessage or WhatsApp, e.g. from an unknown number</p><div class="msg">Hallo Mama, das ist meine neue Nummer…</div></div>
+<div class="cloud"><svg width="96" height="64" viewBox="0 0 96 64"><path d="M26 54h46a16 16 0 0 0 0-32 22 22 0 0 0-42-4A18 18 0 0 0 26 54z" fill="none" stroke="#8E8E93" stroke-width="3"/><line x1="14" y1="60" x2="84" y2="6" stroke="#B3001B" stroke-width="4" stroke-linecap="round"/></svg><br><b>No cloud in the loop.</b><br>The message, the verdict and your contacts never go anywhere.</div>
+
+<div class="phoneb"><span class="lbl">On this iPhone</span></div>
+
+<div class="box " style="left:362px;top:250px;width:200px;height:150px"><h3>Shortcuts trigger</h3><p>iOS 27 “When I receive a notification” passes app, title, subtitle and body to the <b>Check Message</b> intent</p></div>
+
+<div class="group" style="left:592px;top:206px;width:946px;height:216px"><span class="gl">The conversation, judged by the model</span></div>
+<div class="box " style="left:612px;top:236px;width:206px;height:164px"><h3><span class="n">1</span>Pre-filter</h3><p>Skips reactions, emoji, photos and system notices. Group chats get the link rule only.</p></div>
+<div class="box " style="left:842px;top:236px;width:206px;height:164px"><h3><span class="n">2</span>History</h3><p>Same sender: the last 4 messages from 7 days, so “Hallo Mama” + money is one story.</p></div>
+<div class="box model" style="left:1072px;top:236px;width:250px;height:164px"><h3><span class="n">3</span>On-device model</h3><div class="big">Qwen3-0.6B</div><p>fine-tuned with distil labs · llama.cpp, Q8_0 · 5 labels · about half a second</p></div>
+<div class="box " style="left:1346px;top:236px;width:176px;height:164px"><h3><span class="n">5</span>Alert policy</h3><p>Quiet or loud. Alerts only when the level rises. Never says “safe”.</p></div>
+
+<div class="group" style="left:592px;top:466px;width:730px;height:182px"><span class="gl">Deterministic checks (no model)</span></div>
+<div class="box " style="left:612px;top:494px;width:220px;height:136px"><h3><span class="n">4a</span>Confidence gate</h3><p>Not German or English, or too short? The model’s guess can’t raise an alert.</p></div>
+<div class="box " style="left:852px;top:494px;width:220px;height:136px"><h3><span class="n">4b</span>Signals</h3><p>Risky link shapes, money, gift cards, codes, personal data, “new number”.</p></div>
+<div class="box " style="left:1092px;top:494px;width:214px;height:136px"><h3><span class="n">4c</span>Contacts</h3><p>Optional, read-only: does a stranger claim to be someone you saved?</p></div>
+
+<div class="box out loud" style="left:612px;top:690px;width:300px;height:150px"><h3>▲ Loud warning</h3><p>Time Sensitive. Names the trick, quotes how it started, one action: “Call Lena on the number you saved”.</p></div>
+<div class="box out quiet" style="left:932px;top:690px;width:280px;height:150px"><h3>● Quiet note</h3><p>An early red flag, like a “new number” opener. Waits in Notification Center.</p></div>
+<div class="box out none" style="left:1232px;top:690px;width:306px;height:150px"><h3>○ No alert</h3><p>“Nothing alarming found”, never “safe”. Skipped checks are listed honestly in the app.</p></div>
+
+<div class="box " style="left:362px;top:466px;width:200px;height:330px"><h3>Privacy by design</h3><ul class="checks"><li>Model bundled in the app</li><li>No network code</li><li>Works in flight mode</li><li>Contacts read in memory, never stored or logged</li><li>History stays on the phone, 7 days</li></ul></div>
+
+<svg class="arrows" viewBox="0 0 1600 900"><defs><marker id="a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#3730A3"/></marker></defs>
+<g stroke="#3730A3" stroke-width="2.6" fill="none" marker-end="url(#a)">
+<path d="M300 325 L357 325"/>
+<path d="M562 318 L607 318"/>
+<path d="M818 318 L837 318"/>
+<path d="M1048 318 L1067 318"/>
+<path d="M1322 318 L1341 318"/>
+<path d="M1322 562 L1434 562 L1434 405"/>
+<path d="M762 666 L762 685"/>
+<path d="M1072 666 L1072 685"/>
+<path d="M1385 666 L1385 685"/>
+</g>
+<g stroke="#3730A3" stroke-width="2.6" fill="none"><path d="M1500 400 L1500 666 L762 666"/></g>
+<text x="1512" y="560" font-size="13" font-weight="700" fill="#3730A3" style="font-family:-apple-system,system-ui,sans-serif">one of</text>
+</svg>
+</body></html>
