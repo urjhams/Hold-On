@@ -21,7 +21,7 @@ synthgen:
         - "a conversation whose correct label is money_bait"
         - "a conversation whose correct label is suspicious"
         - "a conversation whose correct label is normal (mostly everyday chats, some genuine codes or notices, some hard negatives)"
-      target_distribution: [0.20, 0.20, 0.13, 0.12, 0.35]
+      target_distribution: [0.20, 0.20, 0.13, 0.15, 0.32]
     - name: language
       description: language of the messages
       values: ["written in German", "written in English"]
