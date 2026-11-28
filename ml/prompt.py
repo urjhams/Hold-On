@@ -34,6 +34,14 @@ def user_turn(app: str, sender: str, history: list[str], body: str) -> str:
     return "\n".join(lines)
 
 
+def chat_prompt(system: str, user: str) -> str:
+    """Qwen3 ChatML generation prompt, as the Qwen3 jinja template renders it with enable_thinking=false.
+    Parity reference for the app; checked byte-for-byte against llama-server /apply-template (ml/replay_llama.py --parity)."""
+    return (f"<|im_start|>system\n{system}<|im_end|>\n"
+            f"<|im_start|>user\n{user}<|im_end|>\n"
+            "<|im_start|>assistant\n<think>\n\n</think>\n\n")
+
+
 if __name__ == "__main__":
     assert user_turn("Messages", "Mama", [], "hi") == f"App: Messages\nSender: Mama\n{HEADER}\nNew message: hi"
     long = "x" * 300
@@ -41,4 +49,5 @@ if __name__ == "__main__":
     assert len(history_lines([long, long, long])) == 2  # 3*240 > 480, oldest dropped
     assert history_lines(["a", "b", "c", "d", "e"]) == ["b", "c", "d", "e"]
     assert user_turn("WhatsApp", "~Lin", ["a\n b"], " c ").splitlines()[3] == "- a b"
+    assert chat_prompt("S", "U") == "<|im_start|>system\nS<|im_end|>\n<|im_start|>user\nU<|im_end|>\n<|im_start|>assistant\n<think>\n\n</think>\n\n"
     print("prompt ok")

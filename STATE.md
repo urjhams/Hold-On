@@ -1,17 +1,18 @@
 # STATE (Hold On, Big Berlin Hack)
-Updated: 2026-11-28 ~14:05. Solo. ~45 min behind plan.
+Updated: 2026-11-28 ~14:20. Solo. ~45 min behind plan.
 
 ## Now
 - Stage: M3 full generation RUNNING (submitted 13:46 with Quân's OK, dry-run $3.88).
 - Next: when done, download to data/private/full-1, run `python ml/smoke_gate.py data/private/full-1 ml/job/train.jsonl data/private/local_test.jsonl` and report bank link rate (all bank rows), German share, thread share, top 10 repeated senders. Then suspicious-only run (600; dry-run + Quân's OK). If bank-with-link > 50%, propose a no-link phishing top-up (~600) after it. Then M4 cleanup (KA§5) and training.
 - App track: A1 done (pending Quân's on-screen confirmation). Next: A2 (CheckMessageIntent in the main target, shortcut, automation, local notification; KB§6-7, §15).
-- Baselines (stock Qwen + Gemini on local_test v2) running in a background workflow; results go to ml/results/. Commit and record here when it reports.
+- Baselines done (stock Qwen + Gemini 3.1 Pro on local_test v2): ml/results/baselines-local_test-v2.md.
 
 ## Gates passed
 - S0a: .gitignore commit 488482e (only .gitignore); CLAUDE.md and .local/ untracked (git check-ignore proof); cache quick check K§0 pass (venv imports, llama-server /health); distil auth ok (`distil whoami`).
 - M1: local_test built before any model run (fixed seed 20261128); seeds + distil_eval + job files; near-dup check 0 pairs; system prompt 230/230 tokens, max full prompt 386 < 512; smoke submitted 13:17.
 - S0b: HoldOn.xcodeproj (SwiftUI, iOS 27, bundle com.urjhams.HoldOn), llama.xcframework b12728 linked + Embed & Sign, DEVELOPMENT_TEAM empty in the project; Release build installed on the iPhone 16 Plus and launched (process alive; llama_print_system_info runs at launch). Commit 04cdeeb.
 - A1: stock Qwen3-0.6B Q8_0 bundled as a plain resource, mmap (load_mode MMAP), n_ctx 512, GBNF over the 5 labels then greedy, max 8 tokens, GPU with CPU-only fallback, file protection completeUntilFirstUserAuthentication; label produced on the phone (run log: label normal, backend gpu, 317 prompt tokens).
+- Baselines: prompt parity 324/324 (ml/prompt.py chat_prompt vs llama-server /apply-template); stock Qwen3-0.6B and gemini-3.1-pro-preview each run ONCE over local_test v2, 0 Gemini errors.
 - M2: smoke-1 JOB_SUCCESS 13:24; gate failed 3 checks (see Numbers); Quân read 5 thread rows; smoke-2 skipped by decision.
 
 ## Running jobs
@@ -35,12 +36,21 @@ Updated: 2026-11-28 ~14:05. Solo. ~45 min behind plan.
 - Real-scam numbers are reported in two separate groups, never merged: real old spam (Mishra & Soni, 2004-2012 UK, mostly premium-rate prize spam, easy) vs written modern scams (handwritten parcel/bank/impersonation/German). Scam recall on slides must say which group.
 - devicectl passes app launch arguments only after `--` (`process launch ... com.urjhams.HoldOn -- -autorun`).
 
+- Baseline policy = label only (scam labels loud, suspicious quiet); risky-link and strong-signal rules not applied until the link rule is frozen after the fresh unseen-link test.
+- Gemini baseline: gemini-3.1-pro-preview (newest "pro"; gemini-4-* models listed without tier info, not used), thinkingLevel low (lowest allowed), structured output text/x.enum over the 5 labels, temperature 0. Result files hold ids, labels, latency, tokens only (no message text), so they are committed (account is deleted after the event).
+
 ## Numbers measured (counts)
 - local_test 324 rows: 180 real normals (120 tricky, 60 everyday; 60 with unknown senders); 37 real scams (phishing 7, money_bait 25, suspicious 5); 107 handwritten (21 impersonation, 23 benign-thread rows, 19 hard negatives, 8 genuine-then-spoofed rows, suspicious and scam singles). Labels: normal 226, money_bait 31, suspicious 25, phishing 21, impersonation 21. Sender kinds: unknown 159, contact 146, brand 19.
 - train (seeds) 63: imp 11, phish 9, money_bait 10, suspicious 15, normal 18; 11 rows with history. distil_eval 26.
 - smoke-1: 156 generated, 155 valid, 1 malformed (empty new message), 0 header repairs, 1 system prompt. Labels: normal 75 (48%), impersonation 27 (17%), phishing 24 (15%), money_bait 21 (14%), suspicious 8 (5%). 45 threads (29%), ~25% German. Bank phishing 5/6 with link (target ~25%); parcel phishing 7/7 with link. 12 near-dup pairs among generated, 0 vs local_test.
 - A1 on the iPhone 16 Plus (stock Qwen3-0.6B Q8_0, 317-token prompt, GPU): cold load 766 ms, total 1426 ms; warm load 119-156 ms, prompt 272 ms, total 457 ms; phys_footprint 49-56 MB before load, 172 MB after load, peak 206-207 MB; available ~3.17 GB.
-- Spend so far: smoke $0.17; full run $3.88 (dry-run). Balance ~$199.
+- Baselines on local_test v2 (counts; label-only policy). Stock Qwen3-0.6B Q8_0 / Gemini 3.1 Pro:
+  - real old UK spam loud/quiet/none: 5/0/32 vs 32/5/0 of 37; written modern scams: 9/0/32 vs 41/0/0 of 41 (impersonation loud 3 vs 21 of 21); written suspicious flagged 0 vs 20 of 20.
+  - real normals flagged/loud: 0/0 vs 26/7 of 180 (tricky 19/7 of 120, everyday 7/0 of 60; contact 8/5 of 120, unknown 18/2 of 60). Written normals flagged: 1 vs 2 of 46.
+  - escalation threads final step loud: 1 vs 9 of 9; harmless threads never flagged: 10 vs 8 of 10; spoof threads right: 2 vs 4 of 4. Exact label: 229 vs 295 of 324.
+  - stock Qwen collapses to normal (309 of 324), as expected untrained. Gemini latency mean/median/p95 3504/3387/5391 ms; ~302 prompt + 110 thinking tokens per message; cost ~$0.0019/message at assumed list price $2/$12 per M tokens (verify before a slide).
+  - Caveat: written rows follow the same definitions as the prompt, so they are easy for Gemini; Gemini's real-text weak spot is suspicious on unknown senders (21 of its 26 false alarms).
+- Spend so far: distil smoke $0.17, full run $3.88 (dry-run); Gemini baseline ~$0.63 (estimate). distil balance ~$199.
 
 ## Open problems
 - Mishra texts contain U+FFFD and &lt;#&gt; artefacts (kept verbatim).
