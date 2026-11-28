@@ -48,6 +48,7 @@ struct CheckMessageIntent: AppIntent {
     func perform() async throws -> some IntentResult & ReturnsValue<String> {
         RunLog.write(["event": "input", "source": "intent", "title_chars": "\(title?.count ?? -1)", "subtitle_chars": "\(subtitle?.count ?? -1)",
                       "title_is_sender": "\(title.map { Senders.normalised($0) == Senders.normalised(sender) } ?? false)"])
+        RunLog.write(ContactsProbe.probe())   // section 6c probe ONLY (no contact data logged)
         return .result(value: await Self.check(app: app, sender: Self.derivedSender(sender: sender, title: title), body: body))
     }
 

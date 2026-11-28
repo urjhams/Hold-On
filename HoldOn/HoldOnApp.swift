@@ -45,6 +45,7 @@ struct ContentView: View {
             HStack {
                 Button("Parity check") { Task { checkResult = "running…"; checkResult = await DeviceChecks.parity() } }
                 Button("Demo scenarios") { Task { checkResult = "running…"; checkResult = await DeviceChecks.demoScenarios() } }
+                Button("Contacts probe") { Task { checkResult = "contacts: " + (await ContactsProbe.requestAccess()) + " · " + (ContactsProbe.probe()["result"] ?? "?") } }
                 Button("Reset history") {
                     Task { do { try await CheckMessageIntent.history.clearAll(); checkResult = "history cleared" } catch { checkResult = "reset failed: \(error)" } }
                 }
