@@ -30,10 +30,16 @@ enum Notifier {
 
     /// Real alert (policy B + safety rule): loud = Time Sensitive, quiet = passive (Notification Center only).
     /// Minimal copy for A3 (title = scam type, sender + excerpt + one action); polished in A4.
-    static func postAlert(level: AlertLevel, reason: AlertPolicy.Reason, label: Label, sender: String, body: String, quote: String?) async {
+    static func postAlert(level: AlertLevel, reason: AlertPolicy.Reason, label: Label, sender: String, senderKind: SenderKind,
+                          body: String, quote: String?) async {
         guard level > .none else { return }
         let c = UNMutableNotificationContent()
-        c.title = reason == .riskyLinkUnknownSender ? "Risky link from an unknown sender" : title(label)
+        if reason == .riskyLinkUnknownSender {
+            // A brand sender ID can be spoofed: don't call "DHL" an unknown sender.
+            c.title = senderKind == .brand ? "Risky link in a message claiming to be \(sender)" : "Risky link from an unknown sender"
+        } else {
+            c.title = title(label)
+        }
         var text = "\(sender): \(excerpt(body))"
         if let quote, quote != body { text += "\nEarlier: “\(excerpt(quote, 60))”" }
         text += "\n" + action(label, reason: reason)

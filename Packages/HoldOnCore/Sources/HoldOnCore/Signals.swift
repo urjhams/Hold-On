@@ -52,6 +52,13 @@ public struct LinkRules: Codable, Sendable {
     }()
 }
 
+/// Sender normalisation shared by history keys and sender kind: Unicode format characters (bidi marks) removed, whitespace collapsed.
+public enum Senders {
+    public static func normalised(_ s: String) -> String {
+        PromptBuilder.oneLine(String(String.UnicodeScalarView(s.unicodeScalars.filter { $0.properties.generalCategory != .format })))
+    }
+}
+
 public enum SignalExtractor {
     public static func extract(body: String, sender: String, rules: LinkRules = .shared) -> Signals {
         var s = Signals()
@@ -70,21 +77,26 @@ public enum SignalExtractor {
     }
 
     // Amounts with a currency, and transfer verbs (DE + EN).
-    static let moneyPattern = #"(?:[€£$]\s?\d[\d.,]*|\d[\d.,]*\s?(?:€|eur\b|euro\b|£|gbp\b|usd\b|dollars?\b|pounds?\b)|\b(?:überweis\w*|echtzeitüberweisung|vorstrecken|leihen|geld schicken|geld senden|bank ?transfer|wire (?:me|the|money)|send (?:me )?(?:the )?money|venmo|zelle|cash ?app|paypal freunde|iban)\b)"#
+    static let moneyPattern = #"(?:[€£$]\s?\d[\d.,]*|\b(?:eur|usd|gbp)\s?\d[\d.,]*|\d[\d.,]*\s?(?:€|eur\b|euros?\b|£|gbp\b|usd\b|dollars?\b|pounds?\b)|\b(?:überweis\w*|echtzeitüberweisung|vorstrecken|leihen|geld schicken|geld senden|bank ?transfer|wire (?:me|the|money)|send (?:me )?(?:the )?money|venmo|zelle|cash ?app|paypal freunde|iban)\b)"#
     static let giftPattern = #"\b(?:gift ?cards?|giftcards?|vouchers?|gutscheine?\w*|geschenkkarten?|google[- ]play(?:[- ]karten?| cards?)?|apple[- ](?:gift ?cards?|karten?|geschenkkarten?)|itunes|steam[- ]?(?:cards?|karten?)|paysafe ?card|amazon[- ](?:gutschein\w*|gift ?cards?|vouchers?))\b"#
     // Code requests: logged and highlighted only, never a strong signal (§6).
     static let codePattern = #"\b(?:send|forward|share|screenshot|schick\w*|sende\w*|weiterleit\w*|leite)\b[^.!?\n]{0,40}\b(?:code|tan|pin|bestätigungscode|verification code)\b|\b(?:code|tan|pin|bestätigungscode)\b[^.!?\n]{0,30}\b(?:weiterleit\w*|schick\w*|send\w*|senden|geben)\b"#
 
     public static func senderKind(_ sender: String, rules: LinkRules = .shared) -> SenderKind {
-        let t = PromptBuilder.oneLine(sender)
+        let t = Senders.normalised(sender)
+        // Empty, the intent's placeholder, "~Name", email, or anything without letters (a number in any format) = unknown.
+        if t.isEmpty || t.caseInsensitiveCompare("Unknown") == .orderedSame { return .unknown }
         if t.hasPrefix("~") || t.contains("@") { return .unknown }
+        if !t.unicodeScalars.contains(where: { CharacterSet.letters.contains($0) }) { return .unknown }
         if let f = t.unicodeScalars.first, f == "+" || CharacterSet.decimalDigits.contains(f) { return .unknown }
         if rules.brand_sender_ids.contains(where: { $0.caseInsensitiveCompare(t) == .orderedSame }) { return .brand }
         return .contact
     }
 
     // host.tld[/path], optional scheme and userinfo ("www.fedex.com@servicece.co" -> real host after "@"), or a bare IP.
-    static let linkPattern = #"(?<![\w@.-])(?:(https?)://)?(?:([\w.-]+\.[a-z]{2,24})@)?((?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,24}|\d{1,3}(?:\.\d{1,3}){3})(?::\d{2,5})?(/[^\s]*)?"#
+    // Lookbehind uses an explicit class (letters, digits, _) so ICU and Python agree (ICU's \w also covers marks like U+FE0F).
+    // Host labels allow Unicode letters (IDN look-alikes). With a scheme, any userinfo counts; without one, emails are filtered below.
+    static let linkPattern = #"(?<![\p{L}\p{N}_@.-])(?:(https?)://)?(?:([^\s/@]+)@)?((?:[\p{L}\p{N}](?:[\p{L}\p{N}-]{0,61}[\p{L}\p{N}])?\.)+[a-z]{2,24}|\d{1,3}(?:\.\d{1,3}){3})(?::\d{2,5})?(/[^\s]*)?"#
 
     public static func links(in body: String, rules: LinkRules = .shared) -> [LinkHit] {
         guard let re = try? NSRegularExpression(pattern: linkPattern, options: [.caseInsensitive]) else { return [] }
@@ -99,6 +111,11 @@ public enum SignalExtractor {
             let host = (g(3) ?? "").lowercased().trimmingCharacters(in: CharacterSet(charactersIn: "."))
             let isIP = host.range(of: #"^\d{1,3}(\.\d{1,3}){3}$"#, options: .regularExpression) != nil
             let tld = host.split(separator: ".").last.map(String.init) ?? ""
+            let bare = scheme == nil && userinfo == nil && path == nil && !host.hasPrefix("www.")
+            // "Bin gleich da.Top!": a sentence start glued to a word is not a link.
+            if bare, !isIP, let raw = g(3)?.split(separator: ".").last, raw.count >= 2,
+               raw.first!.isUppercase, raw.dropFirst().first!.isLowercase { continue }
+            if bare, isIP { continue } // a bare dotted quad is a version/reference number unless it has a scheme or path
             // A bare "word.word" is a link only with a scheme, www., a path, userinfo, or a real-looking TLD.
             let looksLikeLink = scheme != nil || userinfo != nil || path != nil || isIP || host.hasPrefix("www.")
                 || tld.count == 2 || rules.cheap_tlds.contains(tld) || rules.extra_tlds.contains(tld)

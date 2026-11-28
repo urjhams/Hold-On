@@ -1,14 +1,14 @@
 """Python port of HoldOnCore Signals (Packages/HoldOnCore/Sources/HoldOnCore/Signals.swift) for the evaluator.
 Reads the SAME rule file as the app; shared/link_cases.jsonl checks both give identical output (CLAUDE.md §6)."""
-import json, re
+import json, re, unicodedata
 from pathlib import Path
 
 RULES_PATH = Path(__file__).resolve().parent.parent / "Packages/HoldOnCore/Sources/HoldOnCore/Resources/risky_link_rules.json"
 RULES = json.loads(RULES_PATH.read_text())
 
-LINK = re.compile(r"(?<![\w@.-])(?:(https?)://)?(?:([\w.-]+\.[a-z]{2,24})@)?((?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,24}|\d{1,3}(?:\.\d{1,3}){3})(?::\d{2,5})?(/[^\s]*)?", re.I)
+LINK = re.compile(r"(?<![\w@.-])(?:(https?)://)?(?:([^\s/@]+)@)?((?:[^\W_](?:(?:[^\W_]|-){0,61}[^\W_])?\.)+[a-z]{2,24}|\d{1,3}(?:\.\d{1,3}){3})(?::\d{2,5})?(/[^\s]*)?", re.I)
 IP = re.compile(r"^\d{1,3}(\.\d{1,3}){3}$")
-MONEY = re.compile(r"(?:[€£$]\s?\d[\d.,]*|\d[\d.,]*\s?(?:€|eur\b|euro\b|£|gbp\b|usd\b|dollars?\b|pounds?\b)|\b(?:überweis\w*|echtzeitüberweisung|vorstrecken|leihen|geld schicken|geld senden|bank ?transfer|wire (?:me|the|money)|send (?:me )?(?:the )?money|venmo|zelle|cash ?app|paypal freunde|iban)\b)", re.I)
+MONEY = re.compile(r"(?:[€£$]\s?\d[\d.,]*|\b(?:eur|usd|gbp)\s?\d[\d.,]*|\d[\d.,]*\s?(?:€|eur\b|euros?\b|£|gbp\b|usd\b|dollars?\b|pounds?\b)|\b(?:überweis\w*|echtzeitüberweisung|vorstrecken|leihen|geld schicken|geld senden|bank ?transfer|wire (?:me|the|money)|send (?:me )?(?:the )?money|venmo|zelle|cash ?app|paypal freunde|iban)\b)", re.I)
 GIFT = re.compile(r"\b(?:gift ?cards?|giftcards?|vouchers?|gutscheine?\w*|geschenkkarten?|google[- ]play(?:[- ]karten?| cards?)?|apple[- ](?:gift ?cards?|karten?|geschenkkarten?)|itunes|steam[- ]?(?:cards?|karten?)|paysafe ?card|amazon[- ](?:gutschein\w*|gift ?cards?|vouchers?))\b", re.I)
 CODE = re.compile(r"\b(?:send|forward|share|screenshot|schick\w*|sende\w*|weiterleit\w*|leite)\b[^.!?\n]{0,40}\b(?:code|tan|pin|bestätigungscode|verification code)\b|\b(?:code|tan|pin|bestätigungscode)\b[^.!?\n]{0,30}\b(?:weiterleit\w*|schick\w*|send\w*|senden|geben)\b", re.I)
 
@@ -17,9 +17,18 @@ def one_line(s):
     return re.sub(r"\s+", " ", s).strip()
 
 
+def normalised_sender(s):
+    """Unicode format characters (bidi marks) removed, whitespace collapsed. Same as Senders.normalised in Swift."""
+    return one_line("".join(ch for ch in s if unicodedata.category(ch) != "Cf"))
+
+
 def sender_kind(sender, rules=RULES):
-    t = one_line(sender)
+    t = normalised_sender(sender)
+    if not t or t.lower() == "unknown":
+        return "unknown"
     if t.startswith("~") or "@" in t:
+        return "unknown"
+    if not any(ch.isalpha() for ch in t):
         return "unknown"
     if t[:1] == "+" or t[:1].isdigit():
         return "unknown"
@@ -60,6 +69,12 @@ def links(body, rules=RULES):
             continue  # an email address, not the userinfo trick
         is_ip = bool(IP.match(host))
         tld = host.split(".")[-1]
+        bare = not scheme and not userinfo and not path and not host.startswith("www.")
+        raw_tld = (m.group(3) or "").split(".")[-1]
+        if bare and not is_ip and len(raw_tld) >= 2 and raw_tld[0].isupper() and raw_tld[1].islower():
+            continue  # "Bin gleich da.Top!": sentence start glued to a word
+        if bare and is_ip:
+            continue  # bare dotted quad = version/reference number
         looks = scheme or userinfo or path or is_ip or host.startswith("www.") or len(tld) == 2 \
             or tld in rules["cheap_tlds"] or tld in rules["extra_tlds"]
         if not looks or not host:

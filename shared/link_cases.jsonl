@@ -33,3 +33,11 @@
 {"text":"Kosten 27.50 € z.B. morgen","sender":"Papa","risky":false,"shapes":[],"links":0}
 {"text":"shopping-deals.com","sender":"+44 7700 900123","risky":false,"shapes":[]}
 {"text":"akbank-giris.com","sender":"+44 7700 900123","risky":false,"shapes":[]}
+{"text":"⚠️dhl-paket.top/abc","sender":"+49 1512 3456789","risky":true,"shapes":["brand_lookalike","cheap_tld"]}
+{"text":"https://paypal@evil.xyz/login","sender":"+49 1512 3456789","risky":true,"shapes":["userinfo_trick","cheap_tld"]}
+{"text":"https://secure-login:pw@192.0.2.10/x","sender":"+49 1512 3456789","risky":true,"shapes":["userinfo_trick","ip_address"]}
+{"text":"https://dhl-päket.de/track","sender":"+49 1512 3456789","risky":true,"shapes":["brand_lookalike"]}
+{"text":"Bin gleich da.Top!","sender":"+49 1512 3456789","risky":false,"shapes":[],"links":0}
+{"text":"Alles erledigt.Online bestellt","sender":"+49 1512 3456789","risky":false,"shapes":[],"links":0}
+{"text":"Update auf iOS 18.2.1.1","sender":"+49 1512 3456789","risky":false,"shapes":[],"links":0}
+{"text":"Paket: dhl-zustellung.top/a7","sender":"(312) 555-0142","risky":true,"shapes":["brand_lookalike","cheap_tld"]}

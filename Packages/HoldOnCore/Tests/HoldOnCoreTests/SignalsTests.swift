@@ -30,6 +30,10 @@ import Testing
         #expect(SignalExtractor.senderKind("DHL") == .brand)
         #expect(SignalExtractor.senderKind("Mama") == .contact)
         #expect(SignalExtractor.senderKind("Chef Jan Vogel") == .contact)
+        #expect(SignalExtractor.senderKind("(312) 555-0142") == .unknown)
+        #expect(SignalExtractor.senderKind("\u{202A}+49 1512 3456789\u{202C}") == .unknown)
+        #expect(SignalExtractor.senderKind("") == .unknown)
+        #expect(SignalExtractor.senderKind("Unknown") == .unknown)
     }
 
     @Test func moneyGiftCode() {
@@ -39,6 +43,8 @@ import Testing
         #expect(SignalExtractor.extract(body: "5 Google-Play-Karten à 100 €", sender: "x").giftCard)
         #expect(SignalExtractor.extract(body: "kannst du mir den Code weiterleiten", sender: "x").codeRequest)
         #expect(!SignalExtractor.extract(body: "bin gleich da", sender: "x").money)
+        #expect(SignalExtractor.extract(body: "Can you send me 200 euros", sender: "x").money)
+        #expect(SignalExtractor.extract(body: "I need EUR 500 today", sender: "x").money)
         let apple = SignalExtractor.extract(body: "Your Apple Account code is: 482913. Don't share it with anyone. @apple.com #482913", sender: "Apple")
         #expect(!apple.codeRequest && !apple.hasRiskyLink)
     }

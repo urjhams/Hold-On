@@ -64,7 +64,7 @@ The development team is passed on the command line and never stored in the proje
 |---|---|---|
 | **distil labs** | Synthetic training data from ~60 seed examples, fine-tuning Qwen3-0.6B (and a Qwen3-1.7B challenger) | `ml/job/`, `ml/configs/`, `ml/cleanup.py` |
 | **Google Gemini** | Big cloud model baseline on the same private test set, same system prompt, output restricted to the 5 labels (Mac evaluation scripts only, never in the app) | `ml/gemini_baseline.py`, `ml/results/` |
-| **Vonage** | Demo harness: sends text-only demo SMS to our own phone; Verify OTP as a genuine-code hard negative | `scripts/vonage_sms.py` |
+| **Vonage** | Demo harness: sends text-only demo SMS to our own phone; Verify OTP as a genuine-code hard negative (planned) | `scripts/vonage_sms.py` |
 | **Aikido** | Security scan of this repository (Most Secure Build) | (to do) |
 
 No partner API runs inside the app. Keys live only in a gitignored local file.

@@ -15,6 +15,29 @@ import Testing
         #expect(st.messages.map(\.text) == ["m3", "m4", "m5", "m6"])
     }
 
+    @Test func riskyMessageAgingOutLowersTheLevel() async throws {
+        let s = store()
+        try await s.record(app: "Messages", sender: "Mama", body: "chain text", level: .loud, now: t0)
+        try await s.record(app: "Messages", sender: "Mama", body: "hi", level: .none, now: t0.addingTimeInterval(6 * 86400))
+        let day10 = await s.state(app: "Messages", sender: "Mama", now: t0.addingTimeInterval(10 * 86400))
+        #expect(day10.level == .none && day10.firstRisky == nil && day10.messages.map(\.text) == ["hi"])
+    }
+
+    @Test func unreadableFileIsNeverOverwritten() async throws {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("hist-\(UUID().uuidString).json")
+        try Data("not json".utf8).write(to: url)
+        let s = HistoryStore(url: url)
+        #expect(await s.state(app: "Messages", sender: "x", now: t0).messages.isEmpty)
+        await #expect(throws: HistoryError.self) { try await s.record(app: "Messages", sender: "x", body: "a", level: .none, now: t0) }
+        #expect(try String(contentsOf: url, encoding: .utf8) == "not json")
+    }
+
+    @Test func bidiMarksDoNotSplitTheThread() async throws {
+        let s = store()
+        try await s.record(app: "Messages", sender: "\u{202A}+49 1534 1234567\u{202C}", body: "a", level: .quiet, now: t0)
+        #expect(await s.state(app: "Messages", sender: "+49 1534 1234567", now: t0).level == .quiet)
+    }
+
     @Test func sevenDayExpiryResetsLevel() async throws {
         let s = store()
         try await s.record(app: "Messages", sender: "x", body: "old", level: .loud, now: t0)
