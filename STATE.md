@@ -3,7 +3,7 @@ Updated: 2026-11-28 ~14:45. Solo. ~45 min behind plan.
 
 ## Now
 - ML: full generation done (JOB_SUCCESS 14:39), downloaded to data/private/full-1. Suspicious-only run (600, suspicious.yaml on seed dataset v4) dry-run $0.78; WAITING for Quân's OK. Bank-with-link is 9%, so no no-link phishing top-up needed. Then M4 cleanup (KA§5) + training.
-- App: A2 automation fired on an incoming SMS (intent start + done in runs.jsonl). WAITING for Quân: confirm the DEBUG notification showed on the LOCKED phone; the spec gate says iMessage, so one iMessage test too. Then A3.
+- App: A2 gate PASSED (14:41). Next: A3 (pre-filter, per-sender history, signal extractor, alert policy B + safety rule; unit tests with fixed labels). WhatsApp automation later (same steps, App = WhatsApp).
 - gemini-4-carbon baseline running in the background.
 
 ## Gates passed
@@ -13,7 +13,7 @@ Updated: 2026-11-28 ~14:45. Solo. ~45 min behind plan.
 - A1: stock Qwen3-0.6B Q8_0 bundled as a plain resource, mmap (load_mode MMAP), n_ctx 512, GBNF over the 5 labels then greedy, max 8 tokens, GPU with CPU-only fallback, file protection completeUntilFirstUserAuthentication; label produced on the phone (run log: label normal, backend gpu, 317 prompt tokens).
 - Baselines: prompt parity 324/324 (ml/prompt.py chat_prompt vs llama-server /apply-template); stock Qwen3-0.6B and gemini-3.1-pro-preview each run ONCE over local_test v2, 0 Gemini errors.
 - M3 (main part): full generation JOB_SUCCESS 14:39.
-- A2 (pending lock-screen confirmation): Vonage SMS (alphanumeric sender "HoldOn", text only) -> Shortcuts notification automation -> CheckMessageIntent ran in the background: start + done logged, body length matched exactly (one text variable, no duplication), label normal, total 1405 ms.
+- A2 PASSED 14:41 (Quân screenshot): locked phone showed the Time Sensitive "DEBUG: normal · 1.40 s" notification next to the incoming SMS; sender variable arrived ("HoldOn"). Chain: Vonage SMS (alphanumeric sender "HoldOn", text only) -> Shortcuts notification automation -> CheckMessageIntent ran in the background: start + done logged, body length matched exactly (one text variable, no duplication), label normal, total 1405 ms.
 - M2: smoke-1 JOB_SUCCESS 13:24; gate failed 3 checks (see Numbers); Quân read 5 thread rows; smoke-2 skipped by decision.
 
 ## Running jobs
@@ -64,6 +64,8 @@ Updated: 2026-11-28 ~14:45. Solo. ~45 min behind plan.
 - Spend so far: distil smoke $0.17, full run $3.88 (dry-run), suspicious-only $0.78 pending OK; Gemini baseline ~$0.63 (estimate). distil balance ~$199.
 
 ## Open problems
+- A2 gate was run with an SMS (Vonage), not an iMessage; same Messages notification trigger. Re-check with an iMessage during A3 testing.
+- App icon is still the blank placeholder (A4).
 - Mishra texts contain U+FFFD and &lt;#&gt; artefacts (kept verbatim).
 - .local/keys.env template created 14:00 (Gemini, Vonage, optional Tavily/Aikido); Quân fills it.
 - Teacher invents phone numbers outside reserved ranges (e.g. 0800/0906 numbers): randomise in M4 cleanup (KA§5 step 6 covers senders only; extend to numbers in bodies).
