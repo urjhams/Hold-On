@@ -2,9 +2,9 @@ import Foundation
 
 /// The model input, ported from ml/prompt.py (`user_turn` + `chat_prompt`). The single place prompts are built.
 /// Must stay byte-identical to the distil training prompt (CLAUDE.md §5.3); the parity test comes from ml/.
-enum PromptBuilder {
+public enum PromptBuilder {
     /// distil task_description (ml/job/job_description.json), sent verbatim as the system message.
-    static let systemPrompt = """
+    public static let systemPrompt = """
 Label the risk of a text conversation at its newest message. First match wins:
 impersonation: pretends to be someone the user knows (family, boss, friend) to get money, codes or gift cards, now or earlier.
 phishing: otherwise asks for credentials, codes, personal data, a login link, or a callback about an account, payment or parcel.
@@ -15,16 +15,16 @@ A saved contact can be hacked; a brand ID can be spoofed. A new-number thread tu
 Sender: name = saved contact; number, email or ~Name = unknown.
 Answer with the label only.
 """
-    static let header = "Previous messages from this sender (oldest first, may be empty):"
-    static let itemCap = 240, totalCap = 480, maxHistory = 4
+    public static let header = "Previous messages from this sender (oldest first, may be empty):"
+    public static let itemCap = 240, totalCap = 480, maxHistory = 4
 
-    static func buildPrompt(app: String, sender: String, history: [String], body: String) -> String {
+    public static func buildPrompt(app: String, sender: String, history: [String], body: String) -> String {
         "<|im_start|>system\n\(systemPrompt)<|im_end|>\n"
             + "<|im_start|>user\n\(userTurn(app: app, sender: sender, history: history, body: body))<|im_end|>\n"
             + "<|im_start|>assistant\n<think>\n\n</think>\n\n"
     }
 
-    static func userTurn(app: String, sender: String, history: [String], body: String) -> String {
+    public static func userTurn(app: String, sender: String, history: [String], body: String) -> String {
         var lines = ["App: \(app)", "Sender: \(oneLine(sender))", header]
         lines += historyLines(history).map { "- \($0)" }
         lines.append("New message: \(oneLine(body))")
@@ -32,13 +32,13 @@ Answer with the label only.
     }
 
     /// Collapse whitespace runs (incl. newlines) to one space and trim (Python re \s+).
-    static func oneLine(_ s: String) -> String {
+    public static func oneLine(_ s: String) -> String {
         s.split(whereSeparator: { $0.unicodeScalars.allSatisfy { CharacterSet.whitespacesAndNewlines.contains($0) } })
             .joined(separator: " ")
     }
 
     /// Cut to `limit` Unicode code points; a cut line ends in "…" (code points, not graphemes, KB§2).
-    static func cap(_ s: String, _ limit: Int = itemCap) -> String {
+    public static func cap(_ s: String, _ limit: Int = itemCap) -> String {
         let scalars = Array(s.unicodeScalars)
         guard scalars.count > limit else { return s }
         var out = String.UnicodeScalarView(scalars.prefix(limit - 1))
@@ -46,7 +46,7 @@ Answer with the label only.
         return String(out)
     }
 
-    static func historyLines(_ history: [String]) -> [String] {
+    public static func historyLines(_ history: [String]) -> [String] {
         var items = Array(history.filter { !oneLine($0).isEmpty }.map { cap(oneLine($0)) }.suffix(maxHistory))
         while !items.isEmpty, items.reduce(0, { $0 + $1.unicodeScalars.count }) > totalCap {
             items.removeFirst() // oldest dropped first

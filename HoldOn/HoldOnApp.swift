@@ -1,3 +1,4 @@
+import HoldOnCore
 import SwiftUI
 
 @main
@@ -21,6 +22,7 @@ struct ContentView: View {
     @State private var error: String?
     @State private var running = false
     @State private var notifStatus = ""
+    @AppStorage(Notifier.debugKey) private var debugEveryCheck = false
 
     var body: some View {
         VStack(spacing: 16) {
@@ -38,6 +40,7 @@ struct ContentView: View {
             }
             if let error { Text(error).foregroundStyle(.red).font(.caption) }
             Divider()
+            Toggle("Debug: notify every check", isOn: $debugEveryCheck).font(.caption)
             Text(notifStatus).font(.caption).foregroundStyle(.secondary)
             Button("Test notification") {
                 Task { await Notifier.postDebug(label: "test", totalMs: 0, sender: "Hold On", body: "Notifications work."); notifStatus = await Notifier.status() }

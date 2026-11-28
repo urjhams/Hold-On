@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		A1B2C3D4E5F6000000000017 /* HoldOnCore in Frameworks */ = {isa = PBXBuildFile; productRef = A1B2C3D4E5F6000000000016 /* HoldOnCore */; };
 		A1B2C3D4E5F600000000000D /* llama.xcframework in Frameworks */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6000000000007 /* llama.xcframework */; };
 		A1B2C3D4E5F600000000000E /* llama.xcframework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6000000000007 /* llama.xcframework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
@@ -44,6 +45,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				A1B2C3D4E5F600000000000D /* llama.xcframework in Frameworks */,
+				A1B2C3D4E5F6000000000017 /* HoldOnCore in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -95,6 +97,9 @@
 				A1B2C3D4E5F6000000000005 /* HoldOn */,
 			);
 			name = HoldOn;
+			packageProductDependencies = (
+				A1B2C3D4E5F6000000000016 /* HoldOnCore */,
+			);
 			productName = HoldOn;
 			productReference = A1B2C3D4E5F6000000000004 /* HoldOn.app */;
 			productType = "com.apple.product-type.application";
@@ -119,6 +124,9 @@
 			);
 			mainGroup = A1B2C3D4E5F6000000000002;
 			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				A1B2C3D4E5F6000000000015 /* XCLocalSwiftPackageReference "Packages/HoldOnCore" */,
+			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = A1B2C3D4E5F6000000000003 /* Products */;
 			projectDirPath = "";
@@ -269,6 +277,20 @@
 			defaultConfigurationName = Release;
 		};
 /* End XCConfigurationList section */
+
+/* Begin XCLocalSwiftPackageReference section */
+		A1B2C3D4E5F6000000000015 /* XCLocalSwiftPackageReference "Packages/HoldOnCore" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = Packages/HoldOnCore;
+		};
+/* End XCLocalSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		A1B2C3D4E5F6000000000016 /* HoldOnCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = HoldOnCore;
+		};
+/* End XCSwiftPackageProductDependency section */
 	};
 	rootObject = A1B2C3D4E5F6000000000001 /* Project object */;
 }

@@ -1,0 +1,129 @@
+import Foundation
+
+/// A UTF-16 span of the message (for highlighting in A4: NSRange-compatible).
+public struct Span: Codable, Equatable, Sendable {
+    public var location: Int, length: Int
+}
+
+public enum SenderKind: String, Codable, Sendable {
+    case contact   // a saved-contact style name
+    case brand     // a company sender ID ("DHL"): can be spoofed, never a personal contact
+    case unknown   // phone number, email (iMessage Apple ID) or "~Name" (WhatsApp)
+}
+
+public struct LinkHit: Codable, Equatable, Sendable {
+    public var host: String
+    public var shapes: [String]          // empty = plain link; any shape = risky
+    public var span: Span
+    public var risky: Bool { !shapes.isEmpty }
+}
+
+public struct Signals: Codable, Equatable, Sendable {
+    public var links: [LinkHit] = []
+    public var money = false, giftCard = false, codeRequest = false
+    public var senderKind: SenderKind = .contact
+    public var spans: [Span] = []        // money / gift card / code phrases
+    public var hasRiskyLink: Bool { links.contains(where: \.risky) }
+    /// For the safety rule and the strong signal: brand IDs count as unknown (no contacts access, §3; IDs can be spoofed).
+    public var senderIsUnknown: Bool { senderKind != .contact }
+    public init() {}
+}
+
+/// The ONE risky-link rule list (KA§4b), shared with ml/signals.py via Resources/risky_link_rules.json.
+public struct LinkRules: Codable, Sendable {
+    public var shorteners: [String]
+    public var messenger: [String]
+    public var free_hosting: [String]
+    public var free_hosting_contains: [String]
+    public var cheap_tlds: [String]
+    public var extra_tlds: [String]
+    public var brands: [String]
+    public var brands_exact_only: [String]
+    public var official_domains: [String]
+    public var brand_sender_ids: [String]
+
+    public static let shared: LinkRules = {
+        guard let url = Bundle.module.url(forResource: "risky_link_rules", withExtension: "json"),
+              let data = try? Data(contentsOf: url),
+              let rules = try? JSONDecoder().decode(LinkRules.self, from: data) else {
+            fatalError("risky_link_rules.json missing or invalid")
+        }
+        return rules
+    }()
+}
+
+public enum SignalExtractor {
+    public static func extract(body: String, sender: String, rules: LinkRules = .shared) -> Signals {
+        var s = Signals()
+        s.senderKind = senderKind(sender, rules: rules)
+        s.links = links(in: body, rules: rules)
+        let ns = body as NSString
+        func find(_ pattern: String) -> [Span] {
+            guard let re = try? NSRegularExpression(pattern: pattern, options: [.caseInsensitive]) else { return [] }
+            return re.matches(in: body, range: NSRange(location: 0, length: ns.length))
+                .map { Span(location: $0.range.location, length: $0.range.length) }
+        }
+        let money = find(moneyPattern), gift = find(giftPattern), code = find(codePattern)
+        s.money = !money.isEmpty; s.giftCard = !gift.isEmpty; s.codeRequest = !code.isEmpty
+        s.spans = money + gift + code
+        return s
+    }
+
+    // Amounts with a currency, and transfer verbs (DE + EN).
+    static let moneyPattern = #"(?:[€£$]\s?\d[\d.,]*|\d[\d.,]*\s?(?:€|eur\b|euro\b|£|gbp\b|usd\b|dollars?\b|pounds?\b)|\b(?:überweis\w*|echtzeitüberweisung|vorstrecken|leihen|geld schicken|geld senden|bank ?transfer|wire (?:me|the|money)|send (?:me )?(?:the )?money|venmo|zelle|cash ?app|paypal freunde|iban)\b)"#
+    static let giftPattern = #"\b(?:gift ?cards?|giftcards?|vouchers?|gutscheine?\w*|geschenkkarten?|google[- ]play(?:[- ]karten?| cards?)?|apple[- ](?:gift ?cards?|karten?|geschenkkarten?)|itunes|steam[- ]?(?:cards?|karten?)|paysafe ?card|amazon[- ](?:gutschein\w*|gift ?cards?|vouchers?))\b"#
+    // Code requests: logged and highlighted only, never a strong signal (§6).
+    static let codePattern = #"\b(?:send|forward|share|screenshot|schick\w*|sende\w*|weiterleit\w*|leite)\b[^.!?\n]{0,40}\b(?:code|tan|pin|bestätigungscode|verification code)\b"#
+
+    public static func senderKind(_ sender: String, rules: LinkRules = .shared) -> SenderKind {
+        let t = PromptBuilder.oneLine(sender)
+        if t.hasPrefix("~") || t.contains("@") { return .unknown }
+        if let f = t.unicodeScalars.first, f == "+" || CharacterSet.decimalDigits.contains(f) { return .unknown }
+        if rules.brand_sender_ids.contains(where: { $0.caseInsensitiveCompare(t) == .orderedSame }) { return .brand }
+        return .contact
+    }
+
+    // host.tld[/path], optional scheme and userinfo ("www.fedex.com@servicece.co" -> real host after "@"), or a bare IP.
+    static let linkPattern = #"(?<![\w@.-])(?:(https?)://)?(?:([\w.-]+\.[a-z]{2,24})@)?((?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,24}|\d{1,3}(?:\.\d{1,3}){3})(?::\d{2,5})?(/[^\s]*)?"#
+
+    public static func links(in body: String, rules: LinkRules = .shared) -> [LinkHit] {
+        guard let re = try? NSRegularExpression(pattern: linkPattern, options: [.caseInsensitive]) else { return [] }
+        let ns = body as NSString
+        var out: [LinkHit] = []
+        for m in re.matches(in: body, range: NSRange(location: 0, length: ns.length)) {
+            func g(_ i: Int) -> String? { m.range(at: i).location == NSNotFound ? nil : ns.substring(with: m.range(at: i)) }
+            let scheme = g(1), userinfo = g(2), path = g(4)
+            let host = (g(3) ?? "").lowercased().trimmingCharacters(in: CharacterSet(charactersIn: "."))
+            let isIP = host.range(of: #"^\d{1,3}(\.\d{1,3}){3}$"#, options: .regularExpression) != nil
+            let tld = host.split(separator: ".").last.map(String.init) ?? ""
+            // A bare "word.word" is a link only with a scheme, www., a path, userinfo, or a real-looking TLD.
+            let looksLikeLink = scheme != nil || userinfo != nil || path != nil || isIP || host.hasPrefix("www.")
+                || tld.count == 2 || rules.cheap_tlds.contains(tld) || rules.extra_tlds.contains(tld)
+            guard looksLikeLink, !host.isEmpty else { continue }
+            var shapes = classify(host: host, isIP: isIP, rules: rules)
+            if userinfo != nil { shapes.insert("userinfo_trick", at: 0) }
+            out.append(LinkHit(host: host, shapes: shapes, span: Span(location: m.range.location, length: m.range.length)))
+        }
+        return out
+    }
+
+    public static func classify(host: String, isIP: Bool = false, rules: LinkRules = .shared) -> [String] {
+        if isIP { return ["ip_address"] }
+        let h = host.hasPrefix("www.") ? String(host.dropFirst(4)) : host
+        func isOrUnder(_ d: String) -> Bool { h == d || h.hasSuffix("." + d) }
+        if rules.official_domains.contains(where: isOrUnder) { return [] }
+        var shapes: [String] = []
+        if rules.shorteners.contains(where: isOrUnder) { shapes.append("shortener") }
+        if rules.messenger.contains(where: isOrUnder) { shapes.append("messenger_handoff") }
+        if rules.free_hosting.contains(where: isOrUnder) || rules.free_hosting_contains.contains(where: { h.contains($0) }) {
+            shapes.append("free_hosting")
+        }
+        let tokens = h.split(whereSeparator: { $0 == "." || $0 == "-" }).map(String.init)
+        let brandHit = rules.brands.contains { b in
+            tokens.contains { t in t == b || (!rules.brands_exact_only.contains(b) && t.hasPrefix(b) && t.count > b.count) }
+        }
+        if brandHit { shapes.append("brand_lookalike") }
+        if let tld = h.split(separator: ".").last, rules.cheap_tlds.contains(String(tld)) { shapes.append("cheap_tld") }
+        return shapes
+    }
+}

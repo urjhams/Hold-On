@@ -1,4 +1,5 @@
 import Foundation
+import HoldOnCore
 import UserNotifications
 
 /// Local notifications posted by the app (KB§15). The delegate is set at launch so a cold-start tap is not lost.
@@ -23,7 +24,52 @@ enum Notifier {
         return "Notifications: \(auth) · Time Sensitive: \(ts)"
     }
 
-    /// A2 DEBUG ONLY: one notification per check (label + total time). Replaced by alert policy B in A3.
+    /// Debug switch (app screen): when on, every check also posts a DEBUG notification. Default off.
+    static let debugKey = "debugNotifyEveryCheck"
+    static var debugEveryCheck: Bool { UserDefaults.standard.bool(forKey: debugKey) }
+
+    /// Real alert (policy B + safety rule): loud = Time Sensitive, quiet = passive (Notification Center only).
+    /// Minimal copy for A3 (title = scam type, sender + excerpt + one action); polished in A4.
+    static func postAlert(level: AlertLevel, reason: AlertPolicy.Reason, label: Label, sender: String, body: String, quote: String?) async {
+        guard level > .none else { return }
+        let c = UNMutableNotificationContent()
+        c.title = reason == .riskyLinkUnknownSender ? "Risky link from an unknown sender" : title(label)
+        var text = "\(sender): \(excerpt(body))"
+        if let quote, quote != body { text += "\nEarlier: “\(excerpt(quote, 60))”" }
+        text += "\n" + action(label, reason: reason)
+        c.body = text
+        c.interruptionLevel = level == .loud ? .timeSensitive : .passive
+        c.threadIdentifier = sender
+        if level == .loud { c.sound = .default }
+        try? await UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: UUID().uuidString, content: c, trigger: nil))
+    }
+
+    static func excerpt(_ s: String, _ n: Int = 90) -> String {
+        let t = PromptBuilder.oneLine(s)
+        return t.count <= n ? t : String(t.prefix(n - 1)) + "…"
+    }
+
+    static func title(_ l: Label) -> String {
+        switch l {
+        case .impersonation: "Possible impersonation"
+        case .phishing: "Possible phishing"
+        case .money_bait: "Possible money scam"
+        case .suspicious: "Suspicious message"
+        case .normal: "Check this message"
+        }
+    }
+
+    static func action(_ l: Label, reason: AlertPolicy.Reason) -> String {
+        if reason == .riskyLinkUnknownSender { return "Don't open the link. Check in the company's official app." }
+        return switch l {
+        case .impersonation: "Call them on their old number before sending anything."
+        case .phishing: "Don't tap links or share codes. Contact the company yourself."
+        case .money_bait: "Never pay a fee to receive money."
+        default: "Don't send money or codes until you've checked who this is."
+        }
+    }
+
+    /// DEBUG ONLY (switchable): one notification per check (label + total time). Replaced by alert policy B in A3.
     static func postDebug(label: String, totalMs: Double, sender: String, body: String) async {
         let c = UNMutableNotificationContent()
         c.title = String(format: "DEBUG: %@ · %.2f s", label, totalMs / 1000)
