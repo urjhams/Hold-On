@@ -65,6 +65,12 @@ import Testing
         #expect(claim("Your bill is overdue", .unknown, [SavedContact(id: "b", names: ["Bill"])]) == nil)
     }
 
+    @Test func contactsAreReadOnlyAfterASelfIdentification() {
+        #expect(ContactClaims.selfIdentifies(in: ["Hallo Mama, ich bin's, Lena"]))
+        #expect(ContactClaims.selfIdentifies(in: ["Kannst du überweisen?", "Michael Brandt here"]))
+        #expect(!ContactClaims.selfIdentifies(in: ["Hallo Mama, neue Nummer", "Hold On test 3: title wiring, please ignore"]))
+    }
+
     @Test func loudFollowUpFindsTheClaimInTheThread() {
         let c = ContactClaims.detect(body: "Kannst du mir heute 1.450 € überweisen?",
                                      history: ["Hallo Mama, ich bin's, Lena. Neue Nummer", "Wie geht es dir?"], senderKind: .unknown, contacts: all)

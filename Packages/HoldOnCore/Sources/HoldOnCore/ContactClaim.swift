@@ -37,6 +37,12 @@ public enum ContactClaims {
     /// A greeting naming the recipient by a family / boss role ("Hallo Mama", "Hi Dad"): generic advice only.
     static let greetingRole = #"(?i)\b(?:hallo|hi|hey|hej|moin|servus|liebe|lieber|dear)\s+("# + word + #")"#
 
+    /// Cheap pre-check: is there any self-identification phrase? Only then are contacts read at all.
+    public static func selfIdentifies(in texts: [String]) -> Bool {
+        let res = [lead, trail].compactMap { try? NSRegularExpression(pattern: $0) }
+        return texts.contains { t in res.contains { $0.firstMatch(in: t, range: NSRange(location: 0, length: (t as NSString).length)) != nil } }
+    }
+
     static func words(_ s: String) -> [String] {
         guard let re = try? NSRegularExpression(pattern: #"[\p{L}\p{N}'’]+"#) else { return [] }
         let ns = s as NSString

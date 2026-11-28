@@ -53,6 +53,7 @@ struct CheckMessageIntent: AppIntent {
     }
 
     private static func checkLocked(app rawApp: String, sender: String, body: String, now: Date) async -> String {
+        let t0 = Date()
         let app = normalisedApp(rawApp)
         let base = ["source": "intent", "app": app, "sender_hash": shortHash(sender), "body_chars": "\(body.count)",
                     "sender_kind": SignalExtractor.senderKind(sender).rawValue,
@@ -67,9 +68,15 @@ struct CheckMessageIntent: AppIntent {
         let state = await history.state(app: app, sender: sender, now: now)
         // Section 6c: in memory only; the log gets the KIND of claim, never a name (hard rule 8). Contacts are read only
         // for unknown senders; the thread is searched too, so the loud follow-up still names the contact.
+        // Contacts are read only when a self-identification phrase exists ("ich bin's, Lena"); a greeting needs none.
+        let thread = state.messages.map(\.text)
+        let tc = Date()
+        let contacts = signals.senderKind == .unknown && ContactClaims.selfIdentifies(in: [body] + thread) ? ContactsIndex.load() : []
+        let contactsMs = Date().timeIntervalSince(tc) * 1000
         let claim = signals.senderKind == .unknown
-            ? ContactClaims.detect(body: body, history: state.messages.map(\.text), senderKind: signals.senderKind, contacts: ContactsIndex.load())
+            ? ContactClaims.detect(body: body, history: thread, senderKind: signals.senderKind, contacts: contacts)
             : nil
+        let preMs = Date().timeIntervalSince(t0) * 1000   // intent check start -> just before the model
         guard let model = ModelLocator.current() else {
             RunLog.write(base.merging(["event": "error", "error": "no model file"]) { $1 })
             await safetyRuleOnly(app: app, sender: sender, body: body, signals: signals, state: state, now: now, claim: claim)
@@ -101,6 +108,9 @@ struct CheckMessageIntent: AppIntent {
             fields["trusted"] = "\(gate.trusted)"
             fields["gate"] = gate.reason
             fields["lang"] = gate.language
+            fields["pre_ms"] = String(format: "%.0f", preMs)
+            fields["contacts_ms"] = String(format: "%.0f", contactsMs)
+            fields["contacts_read"] = "\(!contacts.isEmpty)"
             fields["contact_claim"] = claim == nil ? "none" : (claim!.canCall ? "saved_contact" : "unverified")
             RunLog.write(fields)
             if d.post {
