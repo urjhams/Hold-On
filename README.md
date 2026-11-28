@@ -125,7 +125,7 @@ No partner API runs inside the app. Keys live only in a gitignored local file.
 - **iOS may offer to add the scammer's number to your real contact.** During our tests, Siri suggested "Update Contact" with the scammer's number for a saved contact. If a user accepts, later messages from that number count as a known contact. Hold On then applies the contact rules: scam labels stay loud, but a quiet "suspicious" note needs a money / code / link / data signal.
 - **Quiet notes on harmless texts from strangers** happen (see Results: 34 of 60 on local_test v2, nearly all quiet).
 - **Messages' unknown-sender filter:** if it is on, Messages shows no notification for unknown senders, so the trigger never fires for them.
-- Only the incoming side of a conversation is seen. Group chats are not detected yet: a group message is checked like a 1:1 message from the group's name (planned: link rule only, never the model).
+- Only the incoming side of a conversation is seen. Group chats: WhatsApp groups are detected (the trigger's Subtitle carries the group name) and never sent to the model; only the link rule runs: a risky link from an unknown member (number or "~Name") is loud, from a saved contact a quiet note. Each group has one history, so after an alert the group stays at that level for 7 days (a later, louder alert still posts; "Reset history" clears it). iMessage / SMS groups are not detected (the trigger passed no Subtitle in any test) and are checked like a 1:1 message.
 - The user creates the automation by hand: the app cannot install it. Apple may change the notification trigger. The detection core does not depend on it.
 - Long-term romance / "pig butchering" scams, email and other apps are out of scope.
 

@@ -54,7 +54,7 @@ struct CheckMessageIntent: AppIntent {
     static func check(app rawApp: String, sender: String, body: String, group: String? = nil, now: Date = Date()) async -> String {
         await mutex.lock()
         defer { Task { await mutex.unlock() } }
-        if let group { return await checkGroup(app: normalisedApp(rawApp), group: group, body: body, now: now) }
+        if let group { return await checkGroup(app: normalisedApp(rawApp), group: group, member: sender, body: body, now: now) }
         return await checkLocked(app: rawApp, sender: sender, body: body, now: now)
     }
 
@@ -136,14 +136,16 @@ struct CheckMessageIntent: AppIntent {
     }
 
     /// Group chat (CLAUDE.md §3): never sent to the model, no contacts; only the risky-link rule. History key = the group.
-    private static func checkGroup(app: String, group: String, body: String, now: Date) async -> String {
+    private static func checkGroup(app: String, group: String, member: String, body: String, now: Date) async -> String {
         let key = "group:" + group
-        let base = ["source": "intent", "app": app, "sender_hash": shortHash(key), "body_chars": "\(body.count)", "group": "true"]
+        let base = ["source": "intent", "app": app, "sender_hash": shortHash(key), "body_chars": "\(body.count)", "group": "true",
+                    "sender_kind": SignalExtractor.senderKind(member).rawValue]
         if case .skip(let why) = PreFilter.decide(body) {
             RunLog.write(base.merging(["event": "skip", "reason": why]) { $1 })
             return "skip"
         }
-        let signals = SignalExtractor.extract(body: body, sender: key)
+        // Known / unknown from the member's trigger name only (number or "~Name" = unknown); no contacts read in groups.
+        let signals = SignalExtractor.extract(body: body, sender: member)
         let state = await history.state(app: app, sender: key, now: now)
         let d = AlertPolicy.group(signals: signals, state: state)
         try? await history.record(app: app, sender: key, body: body, level: d.level, now: now)
