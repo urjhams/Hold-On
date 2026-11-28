@@ -54,7 +54,7 @@ first screen ([detail-loud-ax3](screenshots/detail-loud-ax3.png)).
 | Onboarding: one topic per page, a real "Not now" (44 pt) on every optional step, "Almost done" instead of "You're set" when setup is incomplete | Never false reassurance. A denied permission leads to "Open Settings", not a dead button. |
 | Contacts sentence is exactly as in section 6c. "Without it, Hold On still warns you. You just won't get the call button." | Honest: contacts are optional, and denying them only loses the call button. |
 | Show Previews is set per app (Settings › Notifications › Hold On) | The global setting would expose every app's messages on the lock screen. |
-| App icon: a message bubble with an amber pause sign, on deep indigo | "Hold on" = pause. Original, no trademarks, no SF Symbols (Apple forbids them in icons). Readable at notification size. Phase 3 polishes it. |
+| App icon (Phase 3): shield + message bubble with amber pause bars ("I5/I6") | Picked by Quân from 6 concepts. "Hold on" = pause, the shield = protection, the bubble = messages. Original, no trademarks, no SF Symbols (Apple forbids them in icons). Readable at 20 pt. |
 | All types prefixed `DK`, Swift only in `HoldOn/DesignKit/`, docs and PNGs in `design/` | The app target is a synchronized folder: every file in `HoldOn/` compiles or is bundled. `DK` avoids clashes with HoldOnCore's `Label` and `Span`. |
 
 ## Accessibility
@@ -81,3 +81,44 @@ contrast of chips / grey text / dark call button, German grammar and iOS term na
 - "I know this sender" override: no engine support yet.
 - Increase Contrast variants of the level colours (the review rated it a nit).
 - Real automation screenshots for onboarding: placeholders until WS0 confirms the iOS 27 trigger fields.
+
+## Phase 3: visual polish (Sat 19:30 → 21:30)
+
+**Process.** A workflow ran Mobbin research (34 screens: Coinbase, Zing, Chime, Klarna, GoodRx, Greenlight…), the
+`/design` skill's style search, and 3 icon-concept agents. The output went onto one canvas
+([phase3-options.html](phase3-options.html)): 6 icons, each shown at 1024 px, on a home screen, in light and dark
+notification banners, and at 29/20 pt; and 4 style directions, each as the same detail screen in light and dark.
+(The Pencil canvas MCP failed to connect, so the board is HTML.) **Quân picked icon I5/I6 (shield bubble) and style S1
+"Steady Indigo".**
+
+**Icon.** `DKAppGlyph` is the single source: a SwiftUI port of the I5/I6 drawing on a 1024 grid. It renders the
+in-app glyph (it follows light/dark like the home screen) and every icon PNG, exported with `ImageRenderer` at scale 1.
+iOS 18+ appearances: light (indigo shield, amber bars, pale lavender background), dark (white shield on #1E1B4B), tinted
+(grayscale). Exported files have no alpha.
+
+**Tokens (`DKTokens.swift`, S1).** Colours: brand #3730A3/#A5A6F6, loud #B3001B/#FF7A7A, quiet #9A4600/#FFB340, neutral
+#545458/#AEAEB2, action #1B7A3A, background = iOS grouped grey, surface = grouped cell. Type scale: Dynamic Type text
+styles only (display, verdict, section, level, chip, action, body, support, meta with monospaced digits). Spacing 4/8/12/16/24/32.
+Radius: card 18, bubble 14, button 14. `DKTheme` now reads its colours from the tokens.
+
+**What changed (UX unchanged: same order, copy and states).**
+- Detail: grouped grey screen with cards on surface. A solid level bar on the verdict card's leading edge lets the level
+  read before any word. Chips are white pills with a tint outline (before, they blended into the tinted card). The
+  question uses `.title`. The call button has a phone disc and left-aligned text; at accessibility sizes the disc sits
+  above the text. Timeline bubbles are white on grey. Times use monospaced digits.
+- Results list: status icons sit in tinted discs, the footer has an info icon, and type comes from the tokens.
+- Welcome: larger glyph with a soft brand shadow, display title, and the three promises in one surface card with brand
+  icon discs. The primary button uses brand indigo (all onboarding pages).
+
+**Verification.** A 2-agent review of the Phase 3 diff checked UX/accessibility regressions and computed WCAG contrast.
+It found 7 issues, all fixed:
+- At accessibility sizes the call button drops its icon disc and shows the icon inline, so the whole button fits on the
+  first screen again.
+- The phone icon is hidden from VoiceOver.
+- The results status disc is capped at 40 pt so the sender wraps instead of truncating.
+- The welcome discs are capped at 48 pt.
+- The onboarding footer gets back its bar background plus a divider.
+- A separate `success` text colour is used for "done" labels (dark mode was 3.9:1, now 11:1).
+- The placeholder caption uses the neutral token.
+
+Swift 6 typecheck, adapter typecheck against HoldOnCore and `DKCopyChecks` all pass.
