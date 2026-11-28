@@ -5,24 +5,24 @@
    Any value left as null renders as a dashed placeholder, so an unfinished slide is obvious.
    Use counts with their base ("32 / 32"), not percentages, to match the README fidelity notes. */
 const DATA = {
-  title: "A 0.6B model on the phone vs. frontier models in the cloud",   // keep to one line (~60 characters)
-  subtitle: "Held-out test set, never used for training · same messages for every model",
-  headline: null,          // e.g. "Fewer false alarms than Gemini 3.1 Pro, and 0 bytes leave the phone"
-  columns: [               // highlight: true = the Hold On column
+  title: "A 0.6B model on the phone vs. frontier models in the cloud",
+  subtitle: "Held-out test set, never used for training · same messages and same alert policy for every model",
+  headline: "72 of 73 scams warned loudly, fewer loud false alarms than Gemini 3.1 Pro, 0 bytes leave the phone",
+  columns: [
     { name: "Qwen3-0.6B", note: "base, untuned", where: "On device" },
     { name: "Hold On", note: "Qwen3-0.6B fine-tuned with distil labs", where: "On device", highlight: true },
     { name: "Gemini 3.1 Pro", note: "cloud", where: "Cloud" },
     { name: "Gemini 4 Carbon", note: "cloud", where: "Cloud" },
   ],
-  rows: [                  // values in column order; better: "high" | "low" (which direction is good)
-    { label: "Real scams warned loudly", better: "high", values: [null, null, null, null] },
-    { label: "Written scams warned loudly", better: "high", values: [null, null, null, null] },
-    { label: "Escalation threads warned at the money step", better: "high", values: [null, null, null, null] },
-    { label: "False alarms on real everyday texts", better: "low", values: [null, null, null, null] },
-    { label: "Time per check", better: "low", hint: "x.x s", values: [null, null, null, null] },
+  rows: [
+    { label: "Real scams warned loudly", better: "high", values: ["5 of 32", "32 of 32", "32 of 32", "32 of 32"] },
+    { label: "Written scams warned loudly", better: "high", values: ["18 of 41", "40 of 41", "41 of 41", "41 of 41"] },
+    { label: "Escalation threads warned at the money step", better: "high", values: ["1 of 9", "9 of 9", "9 of 9", "9 of 9"] },
+    { label: "False alarms on real normal texts (of 180)", better: "low", values: ["0 (0 loud)", "37 (5 loud)", "23 (7 loud)", "3 (1 loud)"] },
+    { label: "Time per check", better: "low", hint: "x.x s", values: ["1.3-1.5 s", "1.3-1.5 s", "3.4 s", "5.9 s"] },
     { label: "Message data sent off the phone", better: "low", values: ["0 bytes", "0 bytes", "every message", "every message"] },
   ],
-  footnote: null,          // e.g. "local_test v2 (n = …). Real scams: UK SMS spam 2004–2012; German and impersonation rows are written. Phone: iPhone 16 Plus."
+  footnote: "local_test v2 (n = 324; 180 real normal texts). Every model goes through the app's alert policy (safety rule, language gate, contact rule). Real scams: UK SMS spam 2004–2012; German and impersonation rows are written. On-device time: cold check on iPhone 16 Plus (1.65 s to the warning in a real SMS test); cloud: median incl. network. If iOS hides the sender's number, the app uses a stand-in: 32 (5 loud) false alarms.",
 };
 </script>
 <style>
