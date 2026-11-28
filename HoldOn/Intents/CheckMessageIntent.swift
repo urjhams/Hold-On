@@ -16,6 +16,17 @@ struct CheckMessageIntent: AppIntent {
     @Parameter(title: "Message") var body: String
 
     static let history = HistoryStore(url: FileProtection.appSupport.appendingPathComponent("history.json"))
+    /// v1 stopgap: the iOS 27 trigger passes "No Name" for an unknown number, but model v1 was trained on numbers.
+    /// Replayed on all 159 unknown-sender rows of local_test v2: a fixed reserved fictional number keeps scam recall equal
+    /// to real numbers (65 of 66 loud) while "No Name" lost 2. Model input only: sender kind (unknown) and history key are unchanged.
+    /// Data v2 trains on the literal "No Name"; switch this off for v2.
+    static let modelSenderForPlaceholder: String? = "+44 7700 900000"
+
+    static func modelSender(_ sender: String) -> String {
+        guard SignalExtractor.isPlaceholder(sender), let p = modelSenderForPlaceholder else { return sender }
+        return p
+    }
+
     /// One check at a time: two messages from one sender arriving together must see each other's history.
     static let mutex = AsyncMutex()
 
@@ -52,11 +63,11 @@ struct CheckMessageIntent: AppIntent {
             var r: Classification
             do {
                 r = try await LlamaClassifier.shared.classify(
-                    prompt: PromptBuilder.buildPrompt(app: app, sender: sender, history: state.messages.map(\.text), body: body), model: model)
+                    prompt: PromptBuilder.buildPrompt(app: app, sender: modelSender(sender), history: state.messages.map(\.text), body: body), model: model)
             } catch ClassifierError.tooLong where !state.messages.isEmpty {
                 // Long new message + full history: retry once without history before giving up.
                 r = try await LlamaClassifier.shared.classify(
-                    prompt: PromptBuilder.buildPrompt(app: app, sender: sender, history: [], body: body), model: model)
+                    prompt: PromptBuilder.buildPrompt(app: app, sender: modelSender(sender), history: [], body: body), model: model)
             }
             let label = Label(rawValue: r.label) ?? .normal
             let d = AlertPolicy.decide(label: label, signals: signals, body: body, state: state)

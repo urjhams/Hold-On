@@ -31,6 +31,11 @@ flowchart LR
 - **On device:** n_ctx 512, memory-mapped weights, greedy decoding constrained to the 5 labels, GPU with CPU fallback. Files stay readable while the phone is locked.
 - **No network code** in the app. No URL lookups, no model download at runtime.
 
+## Known limits
+
+- **Unknown senders arrive as "No Name".** The iOS 27 notification trigger passes the literal "No Name" as the sender for a number that is not in Contacts. Hold On treats it as an unknown sender (the safety rule and the unknown-sender signals apply), but all unknown senders then share ONE per-sender history in the app: messages from different unknown numbers can be mixed in one thread, so an earlier message from one stranger can raise or quote another stranger's thread.
+- Only the incoming side of a conversation is seen; no group chats; the user creates the automation by hand.
+
 ## Repository layout
 
 | Path | What |
