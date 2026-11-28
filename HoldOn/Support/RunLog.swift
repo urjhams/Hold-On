@@ -7,9 +7,14 @@ enum RunLog {
     static let logger = Logger(subsystem: "com.urjhams.HoldOn", category: "inference")
     static var url: URL { FileProtection.appSupport.appendingPathComponent("runs.jsonl") }
 
+    /// Milliseconds, so message-to-warning time can be measured against the sender's clock.
+    nonisolated(unsafe) static let iso: ISO8601DateFormatter = {
+        let f = ISO8601DateFormatter(); f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]; return f
+    }()
+
     static func write(_ fields: [String: String]) {
         var f = fields
-        f["ts"] = ISO8601DateFormatter().string(from: Date())
+        f["ts"] = Self.iso.string(from: Date())
         guard let data = try? JSONSerialization.data(withJSONObject: f, options: [.sortedKeys]),
               let line = String(data: data, encoding: .utf8) else { return }
         logger.info("\(line, privacy: .public)")

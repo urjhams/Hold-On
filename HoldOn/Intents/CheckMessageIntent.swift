@@ -18,15 +18,6 @@ struct CheckMessageIntent: AppIntent {
     @Parameter(title: "Title") var title: String?
     @Parameter(title: "Subtitle") var subtitle: String?
 
-    /// Sender until the WS0(b) Shortcuts results are in: the Sender field, else the notification Title (Messages and
-    /// WhatsApp put the sender's name there). Group detection comes after WS0(b).
-    static func derivedSender(sender: String, title: String?) -> String {
-        let s = Senders.normalised(sender)
-        if !s.isEmpty && s.lowercased() != "unknown" { return sender }
-        if let t = title, !Senders.normalised(t).isEmpty { return t }
-        return sender
-    }
-
     /// Section 6d candidate rule (SAFE variant). Passed its pre-registered replay check (ml/results/candidate-6d.md).
     static let contactNeedsSignal = true
 
@@ -46,10 +37,12 @@ struct CheckMessageIntent: AppIntent {
     static let mutex = AsyncMutex()
 
     func perform() async throws -> some IntentResult & ReturnsValue<String> {
+        let derived = SenderDerivation.derive(sender: sender, title: title)
         RunLog.write(["event": "input", "source": "intent", "title_chars": "\(title?.count ?? -1)", "subtitle_chars": "\(subtitle?.count ?? -1)",
-                      "title_is_sender": "\(title.map { Senders.normalised($0) == Senders.normalised(sender) } ?? false)"])
+                      "title_is_sender": "\(title.map { Senders.normalised($0) == Senders.normalised(sender) } ?? false)",
+                      "sender_source": derived.source.rawValue])
         RunLog.write(ContactsProbe.probe())   // section 6c probe ONLY (no contact data logged)
-        return .result(value: await Self.check(app: app, sender: Self.derivedSender(sender: sender, title: title), body: body))
+        return .result(value: await Self.check(app: app, sender: derived.sender, body: body))
     }
 
     /// pre-filter -> history -> prompt -> model -> signals -> policy -> history update -> notification.
@@ -103,7 +96,10 @@ struct CheckMessageIntent: AppIntent {
             fields["gate"] = gate.reason
             fields["lang"] = gate.language
             RunLog.write(fields)
-            if d.post { await Notifier.postAlert(level: d.level, reason: d.reason, label: label, sender: sender, senderKind: signals.senderKind, body: body, quote: d.quote) }
+            if d.post {
+                await Notifier.postAlert(level: d.level, reason: d.reason, label: label, sender: sender, senderKind: signals.senderKind, body: body, quote: d.quote)
+                RunLog.write(["event": "posted", "source": "intent", "level": "\(d.level)"])   // timestamp = warning time
+            }
             if Notifier.debugEveryCheck { await Notifier.postDebug(label: "\(r.label) → \(d.level)", totalMs: r.totalMs, sender: sender, body: body) }
             return r.label
         } catch {

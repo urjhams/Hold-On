@@ -23,6 +23,8 @@ data = urllib.parse.urlencode({"api_key": env["VONAGE_API_KEY"], "api_secret": e
                                "from": "".join(ch for ch in sender if ch.isalnum()), "to": to, "text": text,
                                "type": "unicode"}).encode()
 req = urllib.request.Request("https://rest.nexmo.com/sms/json", data=data, method="POST")
+from datetime import datetime, timezone  # noqa: E402
+print(json.dumps({"sent_at_utc": datetime.now(timezone.utc).isoformat(timespec="milliseconds")}))
 with urllib.request.urlopen(req, timeout=20) as r:
     resp = json.load(r)
 for m in resp.get("messages", []):
