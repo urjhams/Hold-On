@@ -1,12 +1,12 @@
 # STATE (Hold On, Big Berlin Hack)
-Updated: 2026-11-28 ~14:30. Solo. ~45 min behind plan.
+Updated: 2026-11-28 ~14:45. Solo. ~45 min behind plan.
 
 ## Now
 - Stage: M3 full generation RUNNING (submitted 13:46 with Quân's OK, dry-run $3.88).
 - Next: when done, download to data/private/full-1, run `python ml/smoke_gate.py data/private/full-1 ml/job/train.jsonl data/private/local_test.jsonl` and report bank link rate (all bank rows), German share, thread share, top 10 repeated senders. Then suspicious-only run (600; dry-run + Quân's OK). If bank-with-link > 50%, propose a no-link phishing top-up (~600) after it. Then M4 cleanup (KA§5) and training.
-- App track: A1 done (pending Quân's on-screen confirmation). Next: A2 (CheckMessageIntent in the main target, shortcut, automation, local notification; KB§6-7, §15).
+- App track: A1 done (Quân verified). A2 code built and installed (CheckMessageIntent, debug notification per check); WAITING for Quân: allow notifications, create the automation, gate test (locked phone, incoming iMessage -> DEBUG notification). Then A3.
 - Baselines done (stock Qwen + Gemini 3.1 Pro on local_test v2): ml/results/baselines-local_test-v2.md.
-- Gemini 4 baseline NOT run: models.list shows gemini-4-argon, -carbon, -hydrogen, -neon with descriptions that only repeat the name; flagship unclear. Quân asks on #google-deepmind; then run `ml/gemini_baseline.py --model <id>` once with default thinking (needs a no-thinkingConfig option first).
+- Gemini 4: Quân picked gemini-4-carbon (frontier tier); running once with default thinking in a background workflow.
 
 ## Gates passed
 - S0a: .gitignore commit 488482e (only .gitignore); CLAUDE.md and .local/ untracked (git check-ignore proof); cache quick check K§0 pass (venv imports, llama-server /health); distil auth ok (`distil whoami`).
@@ -42,6 +42,8 @@ Updated: 2026-11-28 ~14:30. Solo. ~45 min behind plan.
 
 - Report rules: every table keeps "real old UK spam" and "written modern scams" as separate rows with a fidelity note; sender assignment documented (real normals: 60 unknown = every 3rd row in fixed-seed order, 120 contact names; real spam: all unknown; written rows as written).
 
+- A2: openAppWhenRun is deprecated since iOS 26; the intent uses its replacement supportedModes = .background. Intent logs no message text and no raw sender (short hash + length) because runs.jsonl is copied off the phone. Debug notifications (every check, Time Sensitive, titled "DEBUG") are A2-only and get replaced by policy B in A3.
+
 ## Numbers measured (counts)
 - local_test 324 rows: 180 real normals (120 tricky, 60 everyday; 60 with unknown senders); 37 real scams (phishing 7, money_bait 25, suspicious 5); 107 handwritten (21 impersonation, 23 benign-thread rows, 19 hard negatives, 8 genuine-then-spoofed rows, suspicious and scam singles). Labels: normal 226, money_bait 31, suspicious 25, phishing 21, impersonation 21. Sender kinds: unknown 159, contact 146, brand 19.
 - train (seeds) 63: imp 11, phish 9, money_bait 10, suspicious 15, normal 18; 11 rows with history. distil_eval 26.
@@ -67,4 +69,5 @@ Updated: 2026-11-28 ~14:30. Solo. ~45 min behind plan.
 - data/private/ (gitignored): raw CSV, local_test.jsonl, local_test_handwritten.json, splits.json, smoke-1/ download.
 - App: HoldOn/ (sources), HoldOn.xcodeproj, Vendor/llama.xcframework (gitignored; run scripts/vendor_llama.sh after clone), build output build/dd (gitignored).
 - A1 code: HoldOn/Inference/ (PromptBuilder: the only prompt builder, port of ml/prompt.py; LlamaClassifier; ModelLocator: Documents .gguf wins over the bundle), HoldOn/Support/ (Memory, FileProtection, RunLog -> Application Support/runs.jsonl). Model: scripts/vendor_model.sh clones the stock GGUF into HoldOn/Models/ (gitignored). Read the run log: `xcrun devicectl device copy from --device $UDID --domain-type appDataContainer --domain-identifier com.urjhams.HoldOn --source "Library/Application Support/runs.jsonl" --destination runs.jsonl`.
+- A2 code: HoldOn/Intents/CheckMessageIntent.swift (intent + AppShortcutsProvider), HoldOn/Notifications/Notifier.swift (permission, delegate, debug post), HoldOn/HoldOn.entitlements (time-sensitive).
 - Build: `. ./.local/apple.env && xcodebuild -project HoldOn.xcodeproj -scheme HoldOn -configuration Release -destination id=$UDID -derivedDataPath build/dd DEVELOPMENT_TEAM=$TEAM -allowProvisioningUpdates build`; install: `xcrun devicectl device install app --device $UDID build/dd/Build/Products/Release-iphoneos/HoldOn.app`; launch: `xcrun devicectl device process launch --device $UDID com.urjhams.HoldOn`.

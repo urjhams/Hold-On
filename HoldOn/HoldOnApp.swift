@@ -2,7 +2,10 @@ import SwiftUI
 
 @main
 struct HoldOnApp: App {
-    init() { FileProtection.applyAtLaunch() }
+    init() {
+        FileProtection.applyAtLaunch()
+        Notifier.installDelegate()
+    }
     var body: some Scene {
         WindowGroup { ContentView() }
     }
@@ -17,6 +20,7 @@ struct ContentView: View {
     @State private var result: Classification?
     @State private var error: String?
     @State private var running = false
+    @State private var notifStatus = ""
 
     var body: some View {
         VStack(spacing: 16) {
@@ -33,9 +37,18 @@ struct ContentView: View {
                 }.font(.caption.monospaced())
             }
             if let error { Text(error).foregroundStyle(.red).font(.caption) }
+            Divider()
+            Text(notifStatus).font(.caption).foregroundStyle(.secondary)
+            Button("Test notification") {
+                Task { await Notifier.postDebug(label: "test", totalMs: 0, sender: "Hold On", body: "Notifications work."); notifStatus = await Notifier.status() }
+            }.buttonStyle(.bordered)
         }
         .padding()
-        .task { if ProcessInfo.processInfo.arguments.contains("-autorun") { await classify() } }
+        .task {
+            _ = await Notifier.requestAuthorization() // first foreground launch asks; later launches return the stored answer
+            notifStatus = await Notifier.status()
+            if ProcessInfo.processInfo.arguments.contains("-autorun") { await classify() }
+        }
     }
 
     private func row(_ k: String, _ v: String) -> some View {
@@ -51,13 +64,7 @@ struct ContentView: View {
         do {
             let r = try await LlamaClassifier.shared.classify(prompt: prompt, model: model)
             result = r; error = nil
-            RunLog.write(["event": "done", "model": r.modelFile, "label": r.label, "backend": r.backend,
-                          "prompt_tokens": "\(r.promptTokens)", "load_ms": String(format: "%.0f", r.loadMs),
-                          "prompt_ms": String(format: "%.0f", r.promptMs), "total_ms": String(format: "%.0f", r.totalMs),
-                          "footprint_before_mb": String(format: "%.0f", r.footprintBeforeMB),
-                          "footprint_load_mb": String(format: "%.0f", r.footprintAfterLoadMB),
-                          "footprint_peak_mb": String(format: "%.0f", r.footprintPeakMB),
-                          "available_mb": String(format: "%.0f", r.availableMB)])
+            RunLog.write(r.logFields(event: "done", source: "app"))
         } catch {
             self.error = "\(error)"
             RunLog.write(["event": "error", "model": model.lastPathComponent, "error": "\(error)"])

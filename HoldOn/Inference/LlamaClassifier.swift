@@ -15,6 +15,16 @@ struct Classification: Sendable, Codable {
     var availableMB: Double
 }
 
+extension Classification {
+    func logFields(event: String, source: String) -> [String: String] {
+        let f = { (v: Double) in String(format: "%.0f", v) }
+        return ["event": event, "source": source, "model": modelFile, "label": label, "backend": backend,
+                "prompt_tokens": "\(promptTokens)", "load_ms": f(loadMs), "prompt_ms": f(promptMs), "total_ms": f(totalMs),
+                "footprint_before_mb": f(footprintBeforeMB), "footprint_load_mb": f(footprintAfterLoadMB),
+                "footprint_peak_mb": f(footprintPeakMB), "available_mb": f(availableMB)]
+    }
+}
+
 enum ClassifierError: Error, CustomStringConvertible {
     case load, context, tokenize, tooLong(Int), process(Int32), grammar
     var description: String {
