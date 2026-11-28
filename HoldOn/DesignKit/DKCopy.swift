@@ -230,7 +230,8 @@ struct DKCopy: Sendable {
     /// One short line, so it survives a collapsed lock-screen banner.
     func notificationAction(_ a: DKAction) -> String? {
         switch a {
-        case .callSavedContact(let name, _): claimLine(name)
+        // ponytail: the title already asks "Is this really <name>?", so one line here leaves line 4 for the "Earlier:" quote.
+        case .callSavedContact(let name, _): t("Call \(name) on the number you saved.", "\(name) unter der gespeicherten Nummer anrufen.")
         case .callNumberYouKnow: t("First call them on a number you know.", "Erst unter einer bekannten Nummer anrufen.")
         case .useOfficialApp: t("Share no codes. Check in the official app.", "Keine Codes weitergeben. In der offiziellen App nachsehen.")
         case .dontOpenLink: t("Don’t open the link.", "Den Link nicht öffnen.")
@@ -266,7 +267,7 @@ enum DKNotificationCopy {
         let text = oneLine(body)
         var lines = [startsWithSender(text, who) ? excerpt(text, 70) : "\(who): \(excerpt(text, 55))"]
         if let a = c.notificationAction(action) { lines.append(a) }
-        if let earlier, oneLine(earlier) != text { lines.append("\(c.earlier): \(c.quoted(excerpt(oneLine(earlier), 40)))") }
+        if let earlier, oneLine(earlier) != text { lines.append("\(c.earlier): \(c.quoted(excerpt(oneLine(earlier), 30)))") }
         return Content(title: c.headline(status, verdict), subtitle: c.kindName(verdict),
                        body: lines.joined(separator: "\n"), button: c.notificationButton(action))
     }
