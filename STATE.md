@@ -17,7 +17,7 @@ Updated: 2026-11-28 ~15:05. Solo. Quân away until ~16:00 with a pre-approved li
 - A2 PASSED 14:41 (Quân screenshot): locked phone showed the Time Sensitive "DEBUG: normal · 1.40 s" notification next to the incoming SMS; sender variable arrived ("HoldOn"). Chain: Vonage SMS (alphanumeric sender "HoldOn", text only) -> Shortcuts notification automation -> CheckMessageIntent ran in the background: start + done logged, body length matched exactly (one text variable, no duplication), label normal, total 1405 ms.
 - M3: full + suspicious-only generation done (JOB_SUCCESS 14:39 / ~14:58).
 - M4 cleanup: cleaned-1 = 63 seeds + 2301 rows; labels imp 471 / phish 469 / money_bait 309 / suspicious 360 / normal 755 (19.9/19.8/13.1/15.2/31.9%); threads 41.2%; 0 exact and 0 near-dup (max Jaccard 0.587) vs local_test; no train row equals a test row. Training criteria (labels >= 8%, threads >= 30%, 0 overlap, price <= $1) all held -> training submitted.
-- A3 (Mac): 31 HoldOnCore tests green (pre-filter, history, policy B + safety rule incl. demo scenarios 1-4 with fixed labels, signals on KA§4b examples, prompt parity 10 edge cases); Swift/Python signal parity 3642/3642.
+- A3 (Mac): 34 HoldOnCore tests green after the adversarial review fixes (e14eb1b); generic iOS build OK (no install: phone away). Before that: 31 tests green (pre-filter, history, policy B + safety rule incl. demo scenarios 1-4 with fixed labels, signals on KA§4b examples, prompt parity 10 edge cases); Swift/Python signal parity 3642/3642.
 - M2: smoke-1 JOB_SUCCESS 13:24; gate failed 3 checks (see Numbers); Quân read 5 thread rows; smoke-2 skipped by decision.
 
 ## Running jobs
@@ -54,6 +54,8 @@ Updated: 2026-11-28 ~15:05. Solo. Quân away until ~16:00 with a pre-approved li
 - Link rules: KA§4b table transcribed into Packages/HoldOnCore/Sources/HoldOnCore/Resources/risky_link_rules.json AFTER the fresh unseen-link test was saved (blind build, sha256 recorded in its README). Scored once, rule alone; not tuned.
 - A3 structure: pure logic in the local Swift package Packages/HoldOnCore (no llama/UIKit/network) so `swift test` runs on the Mac (no simulator slice for llama). Brand sender IDs count as unknown for the safety rule (no contacts access; IDs can be spoofed). Hallo Mama loud alert quotes the first message whose level rose above none (spec demo text says "quotes the opener": true when the opener is labelled suspicious).
 
+- A3 review (2 adversarial lenses, 16 findings, all fixed): the safety rule now runs even when the model fails or the prompt is too long (retry without history first); level and quote are derived from the 7-day/4-message window (a risky message that ages out lets a later scam alert again); one check at a time (AsyncMutex) so back-to-back messages see each other's history; an unreadable history file is never overwritten; senders normalised (bidi marks) and number-only/empty/"Unknown" senders count as unknown; pre-filter never skips bodies with links/money/gift cards and matches short notices exactly; sender hash in logs is a keyed HMAC; brand-ID alert title "Risky link in a message claiming to be <brand>".
+
 ## Numbers measured (counts)
 - local_test 324 rows: 180 real normals (120 tricky, 60 everyday; 60 with unknown senders); 37 real scams (phishing 7, money_bait 25, suspicious 5); 107 handwritten (21 impersonation, 23 benign-thread rows, 19 hard negatives, 8 genuine-then-spoofed rows, suspicious and scam singles). Labels: normal 226, money_bait 31, suspicious 25, phishing 21, impersonation 21. Sender kinds: unknown 159, contact 146, brand 19.
 - train (seeds) 63: imp 11, phish 9, money_bait 10, suspicious 15, normal 18; 11 rows with history. distil_eval 26.
@@ -73,6 +75,8 @@ Updated: 2026-11-28 ~15:05. Solo. Quân away until ~16:00 with a pre-approved li
 - Spend so far: distil smoke $0.17, full run $3.88, suspicious-only $0.78, training 0.6B $0.08 (dry-run prices); Gemini baseline ~$0.63 (estimate). distil balance ~$199.
 
 ## Open problems
+- DEMO SCRIPT (note for Quân, check later): with the trained labels, the "Hallo Mama" opener from an unknown number is itself "suspicious" -> QUIET alert on the opener; the "neue Nummer" small talk is the same level -> NO alert; the money request -> LOUD, quoting the opener. CLAUDE.md §9 scenario 1 says opener no alert / small talk quiet: update the demo script and video narration once the trained model is on the phone.
+- Link matcher v2 (after the A3 code review, synthetic inputs): emoji-adjacent links, IDN hosts, userinfo with a scheme, "da.Top" sentence starts, bare dotted quads. The rule-alone link-test score (once, matcher v1, commit 61f9e7c) was NOT re-run; the full-chain score will use v2 and says so. A clean v2 rule score needs a new fresh link set.
 - Link matcher misses bare hosts on TLDs outside its list (8 of 37 DMV rows). A fix needs a NEW fresh link set to score on (KB§3b step 6).
 - 238 cleaned rows: sender name randomised but the text still uses the old name (spec: replace inside text only for phones/emails).
 - A2 gate was run with an SMS (Vonage), not an iMessage; same Messages notification trigger. Re-check with an iMessage during A3 testing.
