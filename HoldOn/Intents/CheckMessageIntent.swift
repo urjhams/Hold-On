@@ -32,7 +32,9 @@ struct CheckMessageIntent: AppIntent {
 
     private static func checkLocked(app rawApp: String, sender: String, body: String, now: Date) async -> String {
         let app = normalisedApp(rawApp)
-        let base = ["source": "intent", "app": app, "sender_hash": shortHash(sender), "body_chars": "\(body.count)"]
+        let base = ["source": "intent", "app": app, "sender_hash": shortHash(sender), "body_chars": "\(body.count)",
+                    "sender_kind": SignalExtractor.senderKind(sender).rawValue,
+                    "sender_placeholder": "\(SignalExtractor.isPlaceholder(sender))"]
         if case .skip(let why) = PreFilter.decide(body) {
             RunLog.write(base.merging(["event": "skip", "reason": why]) { $1 })
             return "skip"

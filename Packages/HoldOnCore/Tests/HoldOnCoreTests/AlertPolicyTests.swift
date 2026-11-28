@@ -40,6 +40,14 @@ import Testing
         #expect(AlertPolicy.level(label: .normal, signals: s).0 == .none)
     }
 
+    /// Real trigger input: an unknown number arrives as "No Name". The safety rule and the strong signal must fire.
+    @Test func noNameSenderGetsTheSafetyRuleAndStrongSignal() {
+        let link = SignalExtractor.extract(body: "DHL: Zustellung fehlgeschlagen: dhl-zustellung-neu.top/a7", sender: "No Name")
+        #expect(AlertPolicy.level(label: .normal, signals: link) == (.loud, .riskyLinkUnknownSender))
+        let gift = SignalExtractor.extract(body: "Are you at your desk? Get 4 Apple gift cards for a client", sender: "No Name")
+        #expect(AlertPolicy.level(label: .suspicious, signals: gift) == (.loud, .suspiciousStrongSignal))
+    }
+
     @Test func normalIsNoAlert() { #expect(AlertPolicy.level(label: .normal, signals: sig()).0 == .none) }
 
     /// Runs a fixed-label thread through decide + a real HistoryStore; returns (level, post, quote) per step.

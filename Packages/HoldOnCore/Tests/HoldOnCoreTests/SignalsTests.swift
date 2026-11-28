@@ -34,6 +34,13 @@ import Testing
         #expect(SignalExtractor.senderKind("\u{202A}+49 1512 3456789\u{202C}") == .unknown)
         #expect(SignalExtractor.senderKind("") == .unknown)
         #expect(SignalExtractor.senderKind("Unknown") == .unknown)
+        // The iOS 27 notification trigger passes "No Name" for a non-contact (verified on the phone, 28 Nov).
+        for p in ["No Name", "no name", " No  Name ", "\u{200E}No Name", "Kein Name", "Unbekannt", "Anonymous"] {
+            #expect(SignalExtractor.senderKind(p) == .unknown, "\(p)")
+            #expect(SignalExtractor.isPlaceholder(p), "\(p)")
+        }
+        #expect(SignalExtractor.senderKind("Noam") == .contact)
+        #expect(SignalExtractor.senderKind("Name Nachname") == .contact)
     }
 
     @Test func moneyGiftCode() {

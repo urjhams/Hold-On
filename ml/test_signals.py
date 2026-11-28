@@ -13,6 +13,7 @@ for line in open(Path(__file__).resolve().parent.parent / "shared/link_cases.jso
     if not ok:
         fails += 1
         print("FAIL", c["text"], "->", s["risky_link"], shapes, len(s["links"]))
+assert signals.sender_kind("No Name") == "unknown" and signals.sender_kind(" no  name ") == "unknown" and signals.sender_kind("Noam") == "contact"
 assert signals.sender_kind("+49 1534 1234567") == "unknown" and signals.sender_kind("DHL") == "brand" and signals.sender_kind("Mama") == "contact"
 assert signals.level("normal", signals.extract("dhl.de-x.top/a", "DHL"))[0] == "loud"
 assert signals.level("suspicious", signals.extract("buy 4 Apple gift cards", "+1 555"))[0] == "loud"

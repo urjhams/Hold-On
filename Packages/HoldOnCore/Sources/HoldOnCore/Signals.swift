@@ -82,10 +82,22 @@ public enum SignalExtractor {
     // Code requests: logged and highlighted only, never a strong signal (§6).
     static let codePattern = #"\b(?:send|forward|share|screenshot|schick\w*|sende\w*|weiterleit\w*|leite)\b[^.!?\n]{0,40}\b(?:code|tan|pin|bestätigungscode|verification code)\b|\b(?:code|tan|pin|bestätigungscode)\b[^.!?\n]{0,30}\b(?:weiterleit\w*|schick\w*|send\w*|senden|geben)\b"#
 
+    /// Sender strings that mean "not a saved contact" (verified: the trigger passes "No Name" for an unknown number).
+    public static let placeholders: Set<String> = [
+        "no name", "kein name", "unknown", "unbekannt", "unknown sender", "unbekannter absender",
+        "no caller id", "keine anrufer-id", "anonymous", "anonym",
+    ]
+
+    public static func isPlaceholder(_ sender: String) -> Bool {
+        let t = Senders.normalised(sender)
+        return t.isEmpty || placeholders.contains(t.lowercased())
+    }
+
     public static func senderKind(_ sender: String, rules: LinkRules = .shared) -> SenderKind {
         let t = Senders.normalised(sender)
-        // Empty, the intent's placeholder, "~Name", email, or anything without letters (a number in any format) = unknown.
-        if t.isEmpty || t.caseInsensitiveCompare("Unknown") == .orderedSame { return .unknown }
+        // Empty, a trigger/intent placeholder ("No Name": the iOS 27 notification trigger's Sender for non-contacts),
+        // "~Name", email, or anything without letters (a number in any format) = unknown.
+        if t.isEmpty || placeholders.contains(t.lowercased()) { return .unknown }
         if t.hasPrefix("~") || t.contains("@") { return .unknown }
         if !t.unicodeScalars.contains(where: { CharacterSet.letters.contains($0) }) { return .unknown }
         if let f = t.unicodeScalars.first, f == "+" || CharacterSet.decimalDigits.contains(f) { return .unknown }

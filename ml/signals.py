@@ -22,9 +22,13 @@ def normalised_sender(s):
     return one_line("".join(ch for ch in s if unicodedata.category(ch) != "Cf"))
 
 
+PLACEHOLDERS = {"no name", "kein name", "unknown", "unbekannt", "unknown sender", "unbekannter absender",
+                "no caller id", "keine anrufer-id", "anonymous", "anonym"}  # same set as SignalExtractor.placeholders
+
+
 def sender_kind(sender, rules=RULES):
     t = normalised_sender(sender)
-    if not t or t.lower() == "unknown":
+    if not t or t.lower() in PLACEHOLDERS:
         return "unknown"
     if t.startswith("~") or "@" in t:
         return "unknown"
