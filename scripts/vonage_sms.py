@@ -17,11 +17,20 @@ to = "".join(ch for ch in env["VONAGE_TO_NUMBER"] if ch.isdigit())  # E.164 with
 import re  # noqa: E402
 if "http" in text.lower() or "www." in text.lower() or re.search(r"\b[\w-]+\.[a-z]{2,24}(/|\b)", text.lower()):
     sys.exit("refusing: no links in SMS (carrier filters, K§5); send link scenarios as iMessage/WhatsApp")
+# GSM 03.38: basic set (1 unit) + extension set (2 units). ASCII-only texts with straight quotes stay GSM-7: 160 per SMS.
+GSM_BASIC = set("@£$¥èéùìòÇ\nØø\rÅåΔ_ΦΓΛΩΠΨΣΘΞÆæßÉ !\"#¤%&'()*+,-./0123456789:;<=>?¡ABCDEFGHIJKLMNOPQRSTUVWXYZÄÖÑÜ§¿abcdefghijklmnopqrstuvwxyzäöñüà")
+GSM_EXT = set("^{}\\[~]|€")
+gsm = all(ch in GSM_BASIC or ch in GSM_EXT for ch in text)
+units = sum(2 if ch in GSM_EXT else 1 for ch in text) if gsm else len(text.encode("utf-16-le")) // 2
+parts = 1 if units <= (160 if gsm else 70) else -(-units // (153 if gsm else 67))
+enc = "GSM-7" if gsm else "UCS-2 (unicode)"
+bad = sorted({ch for ch in text if not (ch in GSM_BASIC or ch in GSM_EXT)})
 if "--send" not in sys.argv:
-    sys.exit(f"DRY-RUN: would send 1 SMS, {len(text)} chars, from {'custom sender ID' if '--from' in sys.argv else 'the rented number'}. Add --send to really send.")
+    print(json.dumps({"dry_run": True, "encoding": enc, "units": units, "parts": parts, "non_gsm_chars": bad}, ensure_ascii=False))
+    sys.exit(0)
 data = urllib.parse.urlencode({"api_key": env["VONAGE_API_KEY"], "api_secret": env["VONAGE_API_SECRET"],
                                "from": "".join(ch for ch in sender if ch.isalnum()), "to": to, "text": text,
-                               "type": "unicode"}).encode()
+                               "type": "text" if gsm else "unicode"}).encode()
 req = urllib.request.Request("https://rest.nexmo.com/sms/json", data=data, method="POST")
 from datetime import datetime, timezone  # noqa: E402
 print(json.dumps({"sent_at_utc": datetime.now(timezone.utc).isoformat(timespec="milliseconds")}))
