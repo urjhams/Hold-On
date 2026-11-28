@@ -45,6 +45,9 @@ struct ContentView: View {
             HStack {
                 Button("Parity check") { Task { checkResult = "running…"; checkResult = await DeviceChecks.parity() } }
                 Button("Demo scenarios") { Task { checkResult = "running…"; checkResult = await DeviceChecks.demoScenarios() } }
+                Button("Reset history") {
+                    Task { do { try await CheckMessageIntent.history.clearAll(); checkResult = "history cleared" } catch { checkResult = "reset failed: \(error)" } }
+                }
             }.buttonStyle(.bordered).font(.caption).disabled(running)
             if !checkResult.isEmpty { Text(checkResult).font(.caption.monospaced()) }
             Text(notifStatus).font(.caption).foregroundStyle(.secondary)

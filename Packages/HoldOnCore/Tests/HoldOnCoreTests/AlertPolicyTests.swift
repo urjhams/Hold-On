@@ -51,15 +51,16 @@ import Testing
     @Test func normalIsNoAlert() { #expect(AlertPolicy.level(label: .normal, signals: sig()).0 == .none) }
 
     /// Runs a fixed-label thread through decide + a real HistoryStore; returns (level, post, quote) per step.
-    func run(_ steps: [(String, Label, Signals)], app: String = "WhatsApp", sender: String = "+49 1534 1234567")
-        async throws -> [AlertPolicy.Decision] {
-        let store = HistoryStore(url: FileManager.default.temporaryDirectory.appendingPathComponent("p-\(UUID().uuidString).json"))
+    func run(_ steps: [(String, Label, Signals)], app: String = "WhatsApp", sender: String = "+49 1534 1234567",
+             gaps: [TimeInterval]? = nil, store existing: HistoryStore? = nil) async throws -> [AlertPolicy.Decision] {
+        let store = existing ?? HistoryStore(url: FileManager.default.temporaryDirectory.appendingPathComponent("p-\(UUID().uuidString).json"))
         let t0 = Date(timeIntervalSince1970: 1_800_000_000)
         var out: [AlertPolicy.Decision] = []
+        var now = t0
         for (i, (body, label, s)) in steps.enumerated() {
-            let now = t0.addingTimeInterval(Double(i) * 60)
+            now = now.addingTimeInterval(gaps?[i] ?? 60)
             let st = await store.state(app: app, sender: sender, now: now)
-            let d = AlertPolicy.decide(label: label, signals: s, body: body, state: st)
+            let d = AlertPolicy.decide(label: label, signals: s, body: body, state: st, sharedSender: SignalExtractor.isPlaceholder(sender))
             try await store.record(app: app, sender: sender, body: body, level: d.level, now: now)
             out.append(d)
         }
@@ -105,6 +106,34 @@ import Testing
     @Test func demo4FriendNormal() async throws {
         let d = try await run([("bin gleich da", .normal, sig(sender: .contact))], sender: "Lea")
         #expect(d[0].level == .none && !d[0].post && d[0].quote == nil)
+    }
+
+    /// The trigger gives every unknown number the same sender "No Name": scenario 1 then scenario 2 back to back.
+    @Test func noNameScenario1ThenScenario2StillLoud() async throws {
+        let d = try await run([
+            ("Hallo Mama, das ist meine neue Nummer", .suspicious, sig()),
+            ("Mir geht's gut, wie geht's dir?", .suspicious, sig()),
+            ("Kannst du mir heute 1.450 € überweisen?", .impersonation, sig(money: true)),
+            ("Are you at your desk? Get 4 Apple gift cards for a client", .impersonation, sig(gift: true)),
+        ], app: "Messages", sender: "No Name")
+        #expect(d.map(\.level) == [.quiet, .quiet, .loud, .loud])
+        #expect(d.map(\.post) == [true, false, true, true]) // scenario 2 is not silenced by scenario 1's loud level
+    }
+
+    @Test func noNameStrangerTwoHoursLaterInheritsNothing() async throws {
+        let store = HistoryStore(url: FileManager.default.temporaryDirectory.appendingPathComponent("p-\(UUID().uuidString).json"))
+        _ = try await run([("Kannst du mir 900 € überweisen?", .impersonation, sig(money: true))], app: "Messages", sender: "No Name", store: store)
+        let later = Date(timeIntervalSince1970: 1_800_000_000).addingTimeInterval(60 + 2 * 3600)
+        let st = await store.state(app: "Messages", sender: "No Name", now: later)
+        #expect(st.messages.isEmpty && st.level == .none)
+        // an identified sender keeps its 7-day window
+        try await store.record(app: "Messages", sender: "+49 1534 1", body: "x", level: .quiet, now: Date(timeIntervalSince1970: 1_800_000_000))
+        #expect(await store.state(app: "Messages", sender: "+49 1534 1", now: later).messages.count == 1)
+    }
+
+    @Test func identifiedSenderKeepsTheRiseRuleForLoud() async throws {
+        let d = try await run([("pay the fee", .money_bait, sig()), ("pay now", .money_bait, sig())])
+        #expect(d.map(\.post) == [true, false])
     }
 
     @Test func neverPostsWhenLevelDrops() async throws {

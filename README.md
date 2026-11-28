@@ -33,7 +33,10 @@ flowchart LR
 
 ## Known limits
 
-- **Unknown senders arrive as "No Name".** The iOS 27 notification trigger passes the literal "No Name" as the sender for a number that is not in Contacts. Hold On treats it as an unknown sender (the safety rule and the unknown-sender signals apply), but all unknown senders then share ONE per-sender history in the app: messages from different unknown numbers can be mixed in one thread, so an earlier message from one stranger can raise or quote another stranger's thread.
+- **Unknown senders cannot be told apart.** The iOS 27 notification trigger passes the literal "No Name" as the sender for any number that is not in Contacts. Hold On treats it as an unknown sender (the safety rule and the unknown-sender signals apply), but all strangers share ONE history in the app. Two rules limit the damage, only for this shared sender:
+  - a LOUD result always posts a loud alert (it is never silenced because an earlier stranger already raised the shared thread to loud); quiet alerts still need the level to rise;
+  - the shared history keeps only the last 60 minutes (identified senders keep 7 days), so one stranger's scam rarely leaks into another stranger's check.
+  Cost: a real "Hallo Mama" scam spread over more than an hour loses its earlier context (the money request is still judged on its own, and money/gift-card requests from unknown senders are flagged); within the hour, two strangers' messages can still be mixed in one thread and the loud alert can quote the other stranger's message.
 - Only the incoming side of a conversation is seen; no group chats; the user creates the automation by hand.
 
 ## Repository layout

@@ -70,7 +70,7 @@ struct CheckMessageIntent: AppIntent {
                     prompt: PromptBuilder.buildPrompt(app: app, sender: modelSender(sender), history: [], body: body), model: model)
             }
             let label = Label(rawValue: r.label) ?? .normal
-            let d = AlertPolicy.decide(label: label, signals: signals, body: body, state: state)
+            let d = AlertPolicy.decide(label: label, signals: signals, body: body, state: state, sharedSender: SignalExtractor.isPlaceholder(sender))
             try? await history.record(app: app, sender: sender, body: body, level: d.level, now: now)
             var fields = r.logFields(event: "done", source: "intent").merging(base) { a, _ in a }
             fields["history_n"] = "\(state.messages.count)"
@@ -93,7 +93,7 @@ struct CheckMessageIntent: AppIntent {
 
     /// The deterministic safety rule is a second line of defence: it still runs when the model cannot (CLAUDE.md §6, §11).
     private static func safetyRuleOnly(app: String, sender: String, body: String, signals: Signals, state: SenderState, now: Date) async {
-        let d = AlertPolicy.decide(label: .normal, signals: signals, body: body, state: state)
+        let d = AlertPolicy.decide(label: .normal, signals: signals, body: body, state: state, sharedSender: SignalExtractor.isPlaceholder(sender))
         try? await history.record(app: app, sender: sender, body: body, level: d.level, now: now)
         RunLog.write(["event": "fallback", "source": "intent", "level": "\(d.level)", "reason": d.reason.rawValue, "posted": "\(d.post)"])
         if d.post { await Notifier.postAlert(level: d.level, reason: d.reason, label: .normal, sender: sender, senderKind: signals.senderKind, body: body, quote: d.quote) }

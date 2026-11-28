@@ -34,6 +34,12 @@ public enum HistoryError: Error { case unreadable(String) }
 public actor HistoryStore {
     public static let maxMessages = 4
     public static let maxAge: TimeInterval = 7 * 24 * 3600
+    /// The trigger passes "No Name" for every unknown number, so all strangers share one key: keep only the last hour there.
+    public static let placeholderMaxAge: TimeInterval = 60 * 60
+
+    static func maxAge(for sender: String) -> TimeInterval {
+        SignalExtractor.isPlaceholder(sender) ? placeholderMaxAge : maxAge
+    }
 
     private let url: URL
     private var cache: [String: SenderState]?
@@ -44,17 +50,17 @@ public actor HistoryStore {
 
     /// Earlier messages (oldest first), pruned to 7 days / 4 messages. An unreadable file reads as empty but is never overwritten.
     public func state(app: String, sender: String, now: Date = Date()) -> SenderState {
-        Self.pruned((try? load())?[Self.key(app: app, sender: sender)] ?? SenderState(), now: now)
+        Self.pruned((try? load())?[Self.key(app: app, sender: sender)] ?? SenderState(), now: now, maxAge: Self.maxAge(for: sender))
     }
 
     public func record(app: String, sender: String, body: String, level: AlertLevel, now: Date = Date()) throws {
         var all = try load() // throws on an unreadable/undecodable file: never overwrite other senders' history
         let k = Self.key(app: app, sender: sender)
-        var s = Self.pruned(all[k] ?? SenderState(), now: now)
+        var s = Self.pruned(all[k] ?? SenderState(), now: now, maxAge: Self.maxAge(for: sender))
         s.messages.append(StoredMessage(text: body, date: now, level: level))
         s.messages = Array(s.messages.suffix(Self.maxMessages))
         all[k] = s
-        for (key, v) in all where Self.pruned(v, now: now).messages.isEmpty { all[key] = nil }
+        for (key, v) in all where Self.pruned(v, now: now, maxAge: Self.maxAge).messages.isEmpty { all[key] = nil }
         cache = all
         try save(all)
     }
@@ -67,8 +73,14 @@ public actor HistoryStore {
         try save(all)
     }
 
-    static func pruned(_ s: SenderState, now: Date) -> SenderState {
+    static func pruned(_ s: SenderState, now: Date, maxAge: TimeInterval) -> SenderState {
         SenderState(messages: Array(s.messages.filter { now.timeIntervalSince($0.date) <= maxAge }.suffix(maxMessages)))
+    }
+
+    /// Forget every thread (debug "Reset history" button, before each demo scenario).
+    public func clearAll() throws {
+        cache = [:]
+        try save([:])
     }
 
     private func load() throws -> [String: SenderState] {

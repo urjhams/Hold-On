@@ -33,11 +33,13 @@ public enum AlertPolicy {
     }
 
     /// `state` = the sender's state BEFORE this message. Never posts "safe"; posts only when the level rises.
-    public static func decide(label: Label, signals: Signals, body: String, state: SenderState) -> Decision {
+    /// Shared placeholder sender ("No Name": every unknown number): a LOUD result always posts, because the thread may
+    /// belong to a different stranger; quiet keeps the rise rule.
+    public static func decide(label: Label, signals: Signals, body: String, state: SenderState, sharedSender: Bool = false) -> Decision {
         let (lvl, reason) = level(label: label, signals: signals)
-        let rose = lvl > state.level
+        let post = lvl > state.level || (sharedSender && lvl == .loud)
         var quote: String?
-        if lvl == .loud && rose { quote = state.firstRisky?.text ?? body }
-        return Decision(level: lvl, reason: reason, post: rose, quote: quote)
+        if lvl == .loud && post { quote = state.firstRisky?.text ?? body }
+        return Decision(level: lvl, reason: reason, post: post, quote: quote)
     }
 }

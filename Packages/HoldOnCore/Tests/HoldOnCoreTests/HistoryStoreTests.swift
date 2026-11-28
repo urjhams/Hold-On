@@ -65,6 +65,13 @@ import Testing
         #expect(st.firstRisky?.text == "small talk")
     }
 
+    @Test func clearAllForgetsEverything() async throws {
+        let s = store()
+        try await s.record(app: "Messages", sender: "No Name", body: "a", level: .loud, now: t0)
+        try await s.clearAll()
+        #expect(await s.state(app: "Messages", sender: "No Name", now: t0).messages.isEmpty)
+    }
+
     @Test func persistsAcrossInstances() async throws {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("hist-\(UUID().uuidString).json")
         try await HistoryStore(url: url).record(app: "Messages", sender: "x", body: "a", level: .quiet, now: t0)
