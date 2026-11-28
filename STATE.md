@@ -17,6 +17,12 @@ Updated: 2026-11-28 ~17:00. Solo. Written for a fresh context: read CLAUDE.md, t
 - App: trained Qwen3-0.6B v1 Q8_0 is in the app and installed on the phone, with the "No Name" fixes (placeholder = unknown sender, v1 stopgap model sender "+44 7700 900000", shared "No Name" thread: loud always posts + 60-minute history, Reset history button).
 - ML: Qwen3-1.7B challenger decided: keep 0.6B. Data v2 trained (2564 rows, +364 generated unknown-sender normals) and judged by the fixed rule: **keep v1** (12 of 16 checks pass; ml/results/v2-decision.md). v2 flags more contact-sender normals on local_test (14 -> 23, check 6) and, with "No Name" senders, more real normals overall (local_test 32 -> 42, fresh_check_v3 27 -> 29). The app keeps v1 + the "+44 7700 900000" stopgap.
 
+## Plan tonight (Quân, 20:15)
+- CORE GATE: scenario 1 passes with REAL SMS (3 Vonage SMS, Reset history first, phone locked): quiet -> nothing -> LOUD with "Earlier:" + Lena line + call button. Quân runs it after his break (~21:15).
+- Design round 2 only AFTER the core gate passes.
+- CODE FREEZE 23:00, hard.
+- Push only with Quân's OK, after the pre-push scan (20:20 scan: 53 commits in origin/main..main, no key values, no distil IDs, no team ID / UDID, no Vonage or personal phone numbers, author/committer emails are noreply, no forbidden paths (CLAUDE.md, .local/, models/, data/private/, .gguf, .env, runs.jsonl); .gitignore covers CLAUDE.md, .local/, models/, data/private/, HoldOn/Models/*.gguf, out/, Vendor/. Fixture emails are fictional (lily.walsh@icloud.com style, real domain: optional swap to example.com); numbers are reserved / fictional ranges.)
+
 ## Next (in order)
 1. DONE 18:45, verdict keep v1. **v2 pipeline** (main thread: subagents cannot submit paid jobs, the permission check blocks pre-approvals passed through prompts):
    a. When generation is JOB_SUCCESS: `distil dataset download -d data/private/gen-normal-unknown-1 <gen id>`.

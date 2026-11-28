@@ -34,8 +34,8 @@ import Testing
     }
 
     @Test func greetingMeByMyFirstNameIsNoMatch() {
-        let me = SavedContact(id: "c-me", names: ["Quan", "Quan Nguyen"])   // the user's own card
-        #expect(claim("Hi Quan, your parcel is waiting", .unknown, [me]) == nil)
+        let me = SavedContact(id: "c-me", names: ["Alex", "Alex Meyer"])   // the user's own card
+        #expect(claim("Hi Alex, your parcel is waiting", .unknown, [me]) == nil)
         #expect(claim("Hey Lena, kannst du kurz helfen?") == nil)
     }
 
