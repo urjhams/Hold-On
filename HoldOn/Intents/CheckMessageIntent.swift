@@ -29,7 +29,8 @@ struct CheckMessageIntent: AppIntent {
     static let modelSenderForPlaceholder: String? = "+44 7700 900000"
 
     static func modelSender(_ sender: String) -> String {
-        guard SignalExtractor.isPlaceholder(sender), let p = modelSenderForPlaceholder else { return sender }
+        // A "Maybe: X" key (no number known) is a stranger too: same stand-in as "No Name".
+        guard SignalExtractor.isPlaceholder(sender) || SiriSuggestion.hint(sender) != nil, let p = modelSenderForPlaceholder else { return sender }
         return p
     }
 
@@ -52,9 +53,12 @@ struct CheckMessageIntent: AppIntent {
         return await checkLocked(app: rawApp, sender: sender, body: body, now: now)
     }
 
-    private static func checkLocked(app rawApp: String, sender: String, body: String, now: Date) async -> String {
+    private static func checkLocked(app rawApp: String, sender rawSender: String, body: String, now: Date) async -> String {
         let t0 = Date()
         let app = normalisedApp(rawApp)
+        // "Maybe: X" (iOS Siri guess after a self-identifying message): always unknown, joined to the stranger's thread.
+        let (sender, continuity) = SenderContinuity.resolve(sender: rawSender, threads: await history.threads(app: app, now: now), now: now)
+        if continuity != .asIs { RunLog.write(["event": "continuity", "source": "intent", "result": continuity.rawValue]) }
         let base = ["source": "intent", "app": app, "sender_hash": shortHash(sender), "body_chars": "\(body.count)",
                     "sender_kind": SignalExtractor.senderKind(sender).rawValue,
                     "sender_placeholder": "\(SignalExtractor.isPlaceholder(sender))"]

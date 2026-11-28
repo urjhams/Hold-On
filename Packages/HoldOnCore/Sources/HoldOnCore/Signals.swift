@@ -113,6 +113,7 @@ public enum SignalExtractor {
         // Empty, a trigger/intent placeholder ("No Name": the iOS 27 notification trigger's Sender for non-contacts),
         // "~Name", email, or anything without letters (a number in any format) = unknown.
         if t.isEmpty || placeholders.contains(t.lowercased()) { return .unknown }
+        if SiriSuggestion.hint(t) != nil { return .unknown }   // "Maybe: Lena": an iOS guess, never a saved contact
         if t.hasPrefix("~") || t.contains("@") { return .unknown }
         if !t.unicodeScalars.contains(where: { CharacterSet.letters.contains($0) }) { return .unknown }
         if let f = t.unicodeScalars.first, f == "+" || CharacterSet.decimalDigits.contains(f) { return .unknown }

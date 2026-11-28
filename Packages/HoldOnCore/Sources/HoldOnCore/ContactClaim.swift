@@ -37,6 +37,23 @@ public enum ContactClaims {
     /// A greeting naming the recipient by a family / boss role ("Hallo Mama", "Hi Dad"): generic advice only.
     static let greetingRole = #"(?i)\b(?:hallo|hi|hey|hej|moin|servus|liebe|lieber|dear)\s+("# + word + #")"#
 
+    /// Names (or roles) a message uses to identify its sender: "ich bin's, Lena" -> ["Lena"], "it's Michael Brandt" ->
+    /// ["Michael Brandt"]. Text only, no contacts.
+    public static func selfIdentifiedNames(in text: String) -> [String] {
+        let ns = text as NSString
+        var out: [String] = []
+        for pattern in [lead, trail] {
+            guard let re = try? NSRegularExpression(pattern: pattern) else { continue }
+            for m in re.matches(in: text, range: NSRange(location: 0, length: ns.length)) {
+                let g = (1...2).compactMap { m.range(at: $0).location == NSNotFound ? nil : ns.substring(with: m.range(at: $0)) }
+                guard let first = g.first, roles.contains(first.lowercased()) || first.first?.isUppercase == true else { continue }
+                let capitalised = g.prefix { roles.contains($0.lowercased()) || $0.first?.isUppercase == true }
+                out.append(capitalised.joined(separator: " "))
+            }
+        }
+        return out
+    }
+
     /// Cheap pre-check: is there any self-identification phrase? Only then are contacts read at all.
     public static func selfIdentifies(in texts: [String]) -> Bool {
         let res = [lead, trail].compactMap { try? NSRegularExpression(pattern: $0) }

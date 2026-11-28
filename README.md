@@ -37,7 +37,10 @@ flowchart LR
   - a LOUD result always posts a loud alert (it is never silenced because an earlier stranger already raised the shared thread to loud); quiet alerts still need the level to rise;
   - the shared history keeps only the last 60 minutes (identified senders keep 7 days), so one stranger's scam rarely leaks into another stranger's check.
   Cost: a real "Hallo Mama" scam spread over more than an hour loses its earlier context (the money request is still judged on its own, and money/gift-card requests from unknown senders are flagged); within the hour, two strangers' messages can still be mixed in one thread and the loud alert can quote the other stranger's message.
-- Only the incoming side of a conversation is seen; no group chats; the user creates the automation by hand.
+  Mitigation: when the automation also passes the notification Title, Hold On takes the real number from it, so each stranger gets their own history.
+- **iOS helps the scammer rename themselves.** After ONE self-identifying message ("ich bin's, Lena"), iOS labels the unknown number "Maybe: Lena" on the lock screen, and the notification trigger passes "Maybe: Lena" as the sender. Hold On treats any "Maybe: …" sender (also "Vielleicht: …") as an unknown sender, never a saved contact, and joins it to the stranger's earlier thread that claimed that name, so the escalation and the "Earlier:" quote survive the rename.
+- **iOS may offer to add the scammer's number to your real contact.** Siri suggested "Update Contact" with the scammer's number for a saved contact during our tests. If a user accepts, later messages from that number count as a known contact: Hold On then applies the contact rules (scam labels stay loud, but a quiet "suspicious" note needs a money / code / link / data signal).
+- Only the incoming side of a conversation is seen; group chats get the link rule only; the user creates the automation by hand.
 
 ## Repository layout
 

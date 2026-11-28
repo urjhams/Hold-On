@@ -65,6 +65,17 @@ public actor HistoryStore {
         try save(all)
     }
 
+    /// Every thread of one app (pruned), for sender continuity across the iOS "Maybe: X" rename.
+    public func threads(app: String, now: Date = Date()) -> [(sender: String, state: SenderState)] {
+        let prefix = app + "\u{1F}"
+        return ((try? load()) ?? [:]).compactMap { k, v in
+            guard k.hasPrefix(prefix) else { return nil }
+            let sender = String(k.dropFirst(prefix.count))
+            let s = Self.pruned(v, now: now, maxAge: Self.maxAge(for: sender))
+            return s.messages.isEmpty ? nil : (sender, s)
+        }
+    }
+
     /// Forget one sender's thread (demo/debug runs only).
     public func clear(app: String, sender: String) throws {
         var all = try load()

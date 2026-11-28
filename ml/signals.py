@@ -33,10 +33,17 @@ PLACEHOLDERS = {"no name", "kein name", "unknown", "unbekannt", "unknown sender"
                 "no caller id", "keine anrufer-id", "anonymous", "anonym"}  # same set as SignalExtractor.placeholders
 
 
+SIRI_PREFIXES = ("maybe:", "vielleicht:", "peut-être :", "peut-être:", "quizás:", "quizá:", "forse:", "misschien:",
+                 "talvez:", "kanske:", "måske:", "kanskje:", "może:", "belki:")
+
+
 def sender_kind(sender, rules=RULES):
     t = normalised_sender(sender)
     if not t or t.lower() in PLACEHOLDERS:
         return "unknown"
+    tl = t.replace(chr(0xA0), " ").lower()
+    if any(tl.startswith(p) and tl[len(p):].strip() for p in SIRI_PREFIXES):
+        return "unknown"   # "Maybe: Lena": an iOS guess, never a saved contact
     if t.startswith("~") or "@" in t:
         return "unknown"
     if not any(ch.isalpha() for ch in t):
