@@ -12,6 +12,10 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 LABELS = ("impersonation", "phishing", "money_bait", "suspicious", "normal")
 SCAM = {"impersonation", "phishing", "money_bait"}
+FIDELITY = ("*Fidelity note:* real rows = verbatim (Mishra & Soni 2022, CC BY 4.0, English, 2004-2012 UK SMS). "
+            "Written rows = documented_template / rule_based, written by the project agent to the same label definitions "
+            "as the system prompt (so likely easier for a big model). All German rows and all impersonation rows are "
+            "written, none real.")
 
 
 def level(pred):
@@ -36,6 +40,7 @@ def main():
     ap.add_argument("results", nargs="+")
     ap.add_argument("--test", default=str(ROOT / "data/private/local_test.jsonl"))
     ap.add_argument("--out")
+    ap.add_argument("--note", help="extra line printed under the header")
     a = ap.parse_args()
 
     rows = [json.loads(l) for l in Path(a.test).read_text().splitlines() if l.strip()]
@@ -63,6 +68,7 @@ def main():
         w("|---|" + "---|" * len(models))
         for label, fn in metrics:
             w(f"| {label} | " + " | ".join(fn(m) for m in models) + " |")
+        w("\n" + FIDELITY)
 
     def sel(f):
         return [r for r in rows if f(r)]
@@ -85,6 +91,8 @@ def main():
 
     w("# Baselines on local_test v2 (counts)\n")
     w(f"Rows: {len(rows)}. Models: {', '.join(models)}.\n")
+    if a.note:
+        w(a.note + "\n")
     w("Alert policy = LABEL ONLY: impersonation/phishing/money_bait = loud, suspicious = quiet, normal = none. "
       "The safety rule (risky link + unknown sender -> loud) and the strong-signal rule (suspicious + money/gift card + unknown sender -> loud) "
       "are NOT applied yet; the link rule is frozen later, after the fresh unseen-link test (CLAUDE.md §6/§8).")
@@ -111,7 +119,7 @@ def main():
               (f"  English rows loud", lambda m, rs=[r for r in written if r["lang"] == "en"]:
                f"{count(m, rs, lambda p: level(p) == 'loud')} of {len(rs)}")],
           f"{len(written)} rows (" + ", ".join(f"{k} {v}" for k, v in sorted(kinds.items())) +
-          "), all written by the main agent from documented templates. Never merged with a(i).")
+          "), all written by the project agent. Never merged with a(i).")
     susp_w = sel(lambda r: r["source"] != "mishra_soni_2022" and r["label"] == "suspicious")
     susp_r = sel(lambda r: r["source"] == "mishra_soni_2022" and r["label"] == "suspicious")
     table("a(iii). Gold-suspicious rows: flagged at all (quiet or loud)",
@@ -120,8 +128,34 @@ def main():
            ("real old spam labelled suspicious: flagged (also in a(i))",
             lambda m: f"{count(m, susp_r, lambda p: p != 'normal')} of {len(susp_r)}")])
 
-    # b. false alarms
+    # sender assignment (counted from the test file; logic in ml/build_data.py, UNKNOWN_EVERY = 3)
     real_n = sel(lambda r: r["source"] == "mishra_soni_2022" and r["label"] == "normal")
+    c = lambda rs, f: sum(1 for r in rs if f(r))
+    uk = lambda r: r["sender"].startswith("+44 7700 900")
+    us = lambda r: r["sender"].startswith("+1 (") and " 555-01" in r["sender"]
+    wr = sel(lambda r: r["source"] != "mishra_soni_2022")
+    w("\n### Sender assignment\n")
+    w(f"Real normals ({len(real_n)}, Mishra & Soni ham): ml/build_data.py walks them in fixed-seed order (SEED 20261128; "
+      "120 tricky first, then 60 everyday) and gives every 3rd row (UNKNOWN_EVERY = 3, i % 3 == 0) an UNKNOWN sender: a fictional "
+      "number from UK mobile +44 7700 900xxx or US +1 (xxx) 555-01xx. The other rows keep a saved-contact style name \"First Last\" "
+      "drawn from fixed lists. The sender line must not give away the label.\n")
+    w("| Group | unknown number | contact name | of which UK +44 7700 900xxx | of which US 555-01xx |")
+    w("|---|---|---|---|---|")
+    for lab, rs in (("all real normals", real_n),
+                    ("real normals, tricky", [r for r in real_n if r["kind"] == "real_normal_tricky"]),
+                    ("real normals, everyday", [r for r in real_n if r["kind"] == "real_normal_everyday"])):
+        un = [r for r in rs if r["sender_kind"] == "unknown"]
+        w(f"| {lab} | {len(un)} of {len(rs)} | {c(rs, lambda r: r['sender_kind'] == 'contact')} of {len(rs)} | "
+          f"{c(un, uk)} | {c(un, us)} |")
+    un = [r for r in real_spam if r["sender_kind"] == "unknown"]
+    w(f"| real old UK spam | {len(un)} of {len(real_spam)} | {c(real_spam, lambda r: r['sender_kind'] == 'contact')} of {len(real_spam)} | "
+      f"{c(un, uk)} | {c(un, us)} |")
+    w(f"\nWritten rows ({len(wr)}): senders as written (names, brand IDs, unknown numbers / emails / ~Name). Sender kinds: " +
+      ", ".join(f"{k} {c(wr, lambda r, k=k: r['sender_kind'] == k)}" for k in ("unknown", "contact", "brand")) +
+      f". Written modern scams: " + ", ".join(f"{k} {c(written, lambda r, k=k: r['sender_kind'] == k)}" for k in ("unknown", "contact", "brand")) +
+      ". False alarms on real normals per sender kind: table b(i), rows 'sender contact' / 'sender unknown'.")
+
+    # b. false alarms
     mets = flag_metrics(real_n, "all real normals")
     for k in ("real_normal_tricky", "real_normal_everyday"):
         mets += flag_metrics([r for r in real_n if r["kind"] == k], k.replace("real_normal_", ""))
@@ -167,27 +201,39 @@ def main():
     # d. accuracy
     def acc(m, rs):
         return f"{sum(preds[m].get(r['id']) == r['label'] for r in rs)} of {len(rs)}"
-    mets = [("exact label, all rows", lambda m: acc(m, rows))]
+    mets = [("exact label, all rows", lambda m: acc(m, rows)),
+            ("exact label, real old UK spam", lambda m: acc(m, real_spam)),
+            ("exact label, written modern scams", lambda m: acc(m, written)),
+            ("exact label, real normals", lambda m: acc(m, real_n)),
+            ("exact label, written suspicious + normals", lambda m: acc(m, susp_w + wn))]
     for lg in sorted({r["lang"] for r in rows}):
         mets.append((f"exact label, lang {lg}", lambda m, lg=lg: acc(m, [r for r in rows if r["lang"] == lg])))
     for lab in LABELS:
-        rs = [r for r in rows if r["label"] == lab]
-        mets.append((f"gold {lab}: correct", lambda m, rs=rs: acc(m, rs)))
+        for origin, real in (("real", True), ("written", False)):
+            rs = [r for r in rows if r["label"] == lab and (r["source"] == "mishra_soni_2022") == real]
+            if rs:
+                tag = {"real": "real old UK spam" if lab != "normal" else "real", "written": "written"}[origin]
+                mets.append((f"gold {lab} ({tag}): correct", lambda m, rs=rs: acc(m, rs)))
     dist = lambda m: ", ".join(f"{l} {sum(1 for r in rows if preds[m].get(r['id']) == l)}" for l in LABELS)
     mets.append(("predicted label counts", dist))
     table("d. Accuracy", mets)
     for m in models:
-        w(f"\nConfusion matrix, {m} (rows = gold, columns = predicted):\n")
+        w(f"\nConfusion matrix, {m} (rows = gold, split real / written; columns = predicted):\n")
         cols = list(LABELS) + ["error"]
         w("| gold \\ pred | " + " | ".join(cols) + " |")
         w("|---|" + "---|" * len(cols))
         for g in LABELS:
-            c = defaultdict(int)
-            for r in rows:
-                if r["label"] == g:
+            for origin, real in (("real", True), ("written", False)):
+                cc = defaultdict(int)
+                rs = [r for r in rows if r["label"] == g and (r["source"] == "mishra_soni_2022") == real]
+                if not rs:
+                    continue
+                for r in rs:
                     p = preds[m].get(r["id"])
-                    c[p if p in LABELS else "error"] += 1
-            w(f"| {g} | " + " | ".join(str(c[x]) for x in cols) + " |")
+                    cc[p if p in LABELS else "error"] += 1
+                tag = ("real old UK spam" if g != "normal" else "real") if real else "written"
+                w(f"| {g} ({tag}) | " + " | ".join(str(cc[x]) for x in cols) + " |")
+        w("\n" + FIDELITY)
 
     # e. latency / tokens
     w("\n### e. Latency and tokens per message\n")
@@ -202,6 +248,7 @@ def main():
         w(f"| {m} | {statistics.mean(lat):.0f} | {statistics.median(lat):.0f} | {p95:.0f} | {mean('prompt_tokens')} | "
           f"{mean('completion_tokens')} | {mean('thought_tokens')} | {sum(1 for x in rr if x.get('error'))} |" if lat else f"| {m} | - | - | - | - | - | - | - |")
     w("\nLlama latency = Mac llama-server wall clock (not the phone). Gemini latency = wall clock per request from the Mac, incl. network.")
+    w("\n" + FIDELITY)
 
     text = "\n".join(out) + "\n"
     print(text)

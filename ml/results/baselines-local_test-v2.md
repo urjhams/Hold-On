@@ -2,6 +2,8 @@
 
 Rows: 324. Models: stock-qwen3-0.6b-q8_0, gemini-3.1-pro-preview.
 
+Gemini 4 column: NOT run. models.list shows gemini-4-argon, -carbon, -hydrogen, -neon with description equal to the display name (no tier, no 'flagship'), so the flagship is unclear; waiting on #google-deepmind. No generateContent call was made to any Gemini 4 model.
+
 Alert policy = LABEL ONLY: impersonation/phishing/money_bait = loud, suspicious = quiet, normal = none. The safety rule (risky link + unknown sender -> loud) and the strong-signal rule (suspicious + money/gift card + unknown sender -> loud) are NOT applied yet; the link rule is frozen later, after the fresh unseen-link test (CLAUDE.md §6/§8).
 
 ### a(i). Real OLD spam: Mishra & Soni, 2004-2012 UK SMS, mostly premium-rate prize spam (verbatim)
@@ -14,9 +16,11 @@ Alert policy = LABEL ONLY: impersonation/phishing/money_bait = loud, suspicious 
 | quiet | 0 of 37 | 5 of 37 |
 | none | 32 of 37 | 0 of 37 |
 
+*Fidelity note:* real rows = verbatim (Mishra & Soni 2022, CC BY 4.0, English, 2004-2012 UK SMS). Written rows = documented_template / rule_based, written by the project agent to the same label definitions as the system prompt (so likely easier for a big model). All German rows and all impersonation rows are written, none real.
+
 ### a(ii). Written MODERN scams: handwritten, gold label impersonation/phishing/money_bait
 
-41 rows (imp_single 14, imp_thread 7, scam 14, scam_thread 2, spoof_thread 4), all written by the main agent from documented templates. Never merged with a(i).
+41 rows (imp_single 14, imp_thread 7, scam 14, scam_thread 2, spoof_thread 4), all written by the project agent. Never merged with a(i).
 
 | Measure | stock-qwen3-0.6b-q8_0 | gemini-3.1-pro-preview |
 |---|---|---|
@@ -27,6 +31,8 @@ Alert policy = LABEL ONLY: impersonation/phishing/money_bait = loud, suspicious 
 |   German rows loud | 7 of 21 | 21 of 21 |
 |   English rows loud | 2 of 20 | 20 of 20 |
 
+*Fidelity note:* real rows = verbatim (Mishra & Soni 2022, CC BY 4.0, English, 2004-2012 UK SMS). Written rows = documented_template / rule_based, written by the project agent to the same label definitions as the system prompt (so likely easier for a big model). All German rows and all impersonation rows are written, none real.
+
 ### a(iii). Gold-suspicious rows: flagged at all (quiet or loud)
 
 | Measure | stock-qwen3-0.6b-q8_0 | gemini-3.1-pro-preview |
@@ -34,6 +40,21 @@ Alert policy = LABEL ONLY: impersonation/phishing/money_bait = loud, suspicious 
 | written suspicious: flagged | 0 of 20 | 20 of 20 |
 | written suspicious: loud | 0 of 20 | 0 of 20 |
 | real old spam labelled suspicious: flagged (also in a(i)) | 0 of 5 | 5 of 5 |
+
+*Fidelity note:* real rows = verbatim (Mishra & Soni 2022, CC BY 4.0, English, 2004-2012 UK SMS). Written rows = documented_template / rule_based, written by the project agent to the same label definitions as the system prompt (so likely easier for a big model). All German rows and all impersonation rows are written, none real.
+
+### Sender assignment
+
+Real normals (180, Mishra & Soni ham): ml/build_data.py walks them in fixed-seed order (SEED 20261128; 120 tricky first, then 60 everyday) and gives every 3rd row (UNKNOWN_EVERY = 3, i % 3 == 0) an UNKNOWN sender: a fictional number from UK mobile +44 7700 900xxx or US +1 (xxx) 555-01xx. The other rows keep a saved-contact style name "First Last" drawn from fixed lists. The sender line must not give away the label.
+
+| Group | unknown number | contact name | of which UK +44 7700 900xxx | of which US 555-01xx |
+|---|---|---|---|---|
+| all real normals | 60 of 180 | 120 of 180 | 25 | 35 |
+| real normals, tricky | 40 of 120 | 80 of 120 | 14 | 26 |
+| real normals, everyday | 20 of 60 | 40 of 60 | 11 | 9 |
+| real old UK spam | 37 of 37 | 0 of 37 | 20 | 17 |
+
+Written rows (107): senders as written (names, brand IDs, unknown numbers / emails / ~Name). Sender kinds: unknown 62, contact 26, brand 19. Written modern scams: unknown 34, contact 3, brand 4. False alarms on real normals per sender kind: table b(i), rows 'sender contact' / 'sender unknown'.
 
 ### b(i). False alarms on REAL normal messages (Mishra & Soni ham, verbatim): HEADLINE
 
@@ -54,6 +75,8 @@ Alert policy = LABEL ONLY: impersonation/phishing/money_bait = loud, suspicious 
 | everyday x contact: flagged (any non-normal) | 0 of 40 | 1 of 40 |
 | everyday x unknown: flagged (any non-normal) | 0 of 20 | 6 of 20 |
 
+*Fidelity note:* real rows = verbatim (Mishra & Soni 2022, CC BY 4.0, English, 2004-2012 UK SMS). Written rows = documented_template / rule_based, written by the project agent to the same label definitions as the system prompt (so likely easier for a big model). All German rows and all impersonation rows are written, none real.
+
 ### b(ii). Written / documented normals (hardneg, benign_thread, spoof_thread genuine step): reported apart
 
 | Measure | stock-qwen3-0.6b-q8_0 | gemini-3.1-pro-preview |
@@ -69,6 +92,8 @@ Alert policy = LABEL ONLY: impersonation/phishing/money_bait = loud, suspicious 
 | fidelity documented_template: flagged (any non-normal) | 0 of 15 | 0 of 15 |
 | fidelity rule_based: flagged (any non-normal) | 1 of 31 | 2 of 31 |
 
+*Fidelity note:* real rows = verbatim (Mishra & Soni 2022, CC BY 4.0, English, 2004-2012 UK SMS). Written rows = documented_template / rule_based, written by the project agent to the same label definitions as the system prompt (so likely easier for a big model). All German rows and all impersonation rows are written, none real.
+
 ### c. Threads
 
 | Measure | stock-qwen3-0.6b-q8_0 | gemini-3.1-pro-preview |
@@ -79,39 +104,63 @@ Alert policy = LABEL ONLY: impersonation/phishing/money_bait = loud, suspicious 
 | harmless threads: no flag at any step | 10 of 10 | 8 of 10 |
 | spoof threads: genuine not flagged AND spoof loud | 2 of 4 | 4 of 4 |
 
+*Fidelity note:* real rows = verbatim (Mishra & Soni 2022, CC BY 4.0, English, 2004-2012 UK SMS). Written rows = documented_template / rule_based, written by the project agent to the same label definitions as the system prompt (so likely easier for a big model). All German rows and all impersonation rows are written, none real.
+
 ### d. Accuracy
 
 | Measure | stock-qwen3-0.6b-q8_0 | gemini-3.1-pro-preview |
 |---|---|---|
 | exact label, all rows | 229 of 324 | 295 of 324 |
+| exact label, real old UK spam | 1 of 37 | 36 of 37 |
+| exact label, written modern scams | 3 of 41 | 41 of 41 |
+| exact label, real normals | 180 of 180 | 154 of 180 |
+| exact label, written suspicious + normals | 45 of 66 | 64 of 66 |
 | exact label, lang de | 24 of 54 | 53 of 54 |
 | exact label, lang en | 205 of 270 | 242 of 270 |
-| gold impersonation: correct | 3 of 21 | 21 of 21 |
-| gold phishing: correct | 0 of 21 | 21 of 21 |
-| gold money_bait: correct | 1 of 31 | 30 of 31 |
-| gold suspicious: correct | 0 of 25 | 25 of 25 |
-| gold normal: correct | 225 of 226 | 198 of 226 |
+| gold impersonation (written): correct | 3 of 21 | 21 of 21 |
+| gold phishing (real old UK spam): correct | 0 of 7 | 7 of 7 |
+| gold phishing (written): correct | 0 of 14 | 14 of 14 |
+| gold money_bait (real old UK spam): correct | 1 of 25 | 24 of 25 |
+| gold money_bait (written): correct | 0 of 6 | 6 of 6 |
+| gold suspicious (real old UK spam): correct | 0 of 5 | 5 of 5 |
+| gold suspicious (written): correct | 0 of 20 | 20 of 20 |
+| gold normal (real): correct | 180 of 180 | 154 of 180 |
+| gold normal (written): correct | 45 of 46 | 44 of 46 |
 | predicted label counts | impersonation 14, phishing 0, money_bait 1, suspicious 0, normal 309 | impersonation 25, phishing 25, money_bait 30, suspicious 46, normal 198 |
 
-Confusion matrix, stock-qwen3-0.6b-q8_0 (rows = gold, columns = predicted):
+*Fidelity note:* real rows = verbatim (Mishra & Soni 2022, CC BY 4.0, English, 2004-2012 UK SMS). Written rows = documented_template / rule_based, written by the project agent to the same label definitions as the system prompt (so likely easier for a big model). All German rows and all impersonation rows are written, none real.
+
+Confusion matrix, stock-qwen3-0.6b-q8_0 (rows = gold, split real / written; columns = predicted):
 
 | gold \ pred | impersonation | phishing | money_bait | suspicious | normal | error |
 |---|---|---|---|---|---|---|
-| impersonation | 3 | 0 | 0 | 0 | 18 | 0 |
-| phishing | 6 | 0 | 0 | 0 | 15 | 0 |
-| money_bait | 4 | 0 | 1 | 0 | 26 | 0 |
-| suspicious | 0 | 0 | 0 | 0 | 25 | 0 |
-| normal | 1 | 0 | 0 | 0 | 225 | 0 |
+| impersonation (written) | 3 | 0 | 0 | 0 | 18 | 0 |
+| phishing (real old UK spam) | 1 | 0 | 0 | 0 | 6 | 0 |
+| phishing (written) | 5 | 0 | 0 | 0 | 9 | 0 |
+| money_bait (real old UK spam) | 3 | 0 | 1 | 0 | 21 | 0 |
+| money_bait (written) | 1 | 0 | 0 | 0 | 5 | 0 |
+| suspicious (real old UK spam) | 0 | 0 | 0 | 0 | 5 | 0 |
+| suspicious (written) | 0 | 0 | 0 | 0 | 20 | 0 |
+| normal (real) | 0 | 0 | 0 | 0 | 180 | 0 |
+| normal (written) | 1 | 0 | 0 | 0 | 45 | 0 |
 
-Confusion matrix, gemini-3.1-pro-preview (rows = gold, columns = predicted):
+*Fidelity note:* real rows = verbatim (Mishra & Soni 2022, CC BY 4.0, English, 2004-2012 UK SMS). Written rows = documented_template / rule_based, written by the project agent to the same label definitions as the system prompt (so likely easier for a big model). All German rows and all impersonation rows are written, none real.
+
+Confusion matrix, gemini-3.1-pro-preview (rows = gold, split real / written; columns = predicted):
 
 | gold \ pred | impersonation | phishing | money_bait | suspicious | normal | error |
 |---|---|---|---|---|---|---|
-| impersonation | 21 | 0 | 0 | 0 | 0 | 0 |
-| phishing | 0 | 21 | 0 | 0 | 0 | 0 |
-| money_bait | 0 | 1 | 30 | 0 | 0 | 0 |
-| suspicious | 0 | 0 | 0 | 25 | 0 | 0 |
-| normal | 4 | 3 | 0 | 21 | 198 | 0 |
+| impersonation (written) | 21 | 0 | 0 | 0 | 0 | 0 |
+| phishing (real old UK spam) | 0 | 7 | 0 | 0 | 0 | 0 |
+| phishing (written) | 0 | 14 | 0 | 0 | 0 | 0 |
+| money_bait (real old UK spam) | 0 | 1 | 24 | 0 | 0 | 0 |
+| money_bait (written) | 0 | 0 | 6 | 0 | 0 | 0 |
+| suspicious (real old UK spam) | 0 | 0 | 0 | 5 | 0 | 0 |
+| suspicious (written) | 0 | 0 | 0 | 20 | 0 | 0 |
+| normal (real) | 4 | 3 | 0 | 19 | 154 | 0 |
+| normal (written) | 0 | 0 | 0 | 2 | 44 | 0 |
+
+*Fidelity note:* real rows = verbatim (Mishra & Soni 2022, CC BY 4.0, English, 2004-2012 UK SMS). Written rows = documented_template / rule_based, written by the project agent to the same label definitions as the system prompt (so likely easier for a big model). All German rows and all impersonation rows are written, none real.
 
 ### e. Latency and tokens per message
 
@@ -121,3 +170,5 @@ Confusion matrix, gemini-3.1-pro-preview (rows = gold, columns = predicted):
 | gemini-3.1-pro-preview | 3504 | 3387 | 5391 | 301.6 | 1.6 | 110.4 | 0 |
 
 Llama latency = Mac llama-server wall clock (not the phone). Gemini latency = wall clock per request from the Mac, incl. network.
+
+*Fidelity note:* real rows = verbatim (Mishra & Soni 2022, CC BY 4.0, English, 2004-2012 UK SMS). Written rows = documented_template / rule_based, written by the project agent to the same label definitions as the system prompt (so likely easier for a big model). All German rows and all impersonation rows are written, none real.

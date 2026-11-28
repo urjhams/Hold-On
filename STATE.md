@@ -1,11 +1,12 @@
 # STATE (Hold On, Big Berlin Hack)
-Updated: 2026-11-28 ~14:20. Solo. ~45 min behind plan.
+Updated: 2026-11-28 ~14:30. Solo. ~45 min behind plan.
 
 ## Now
 - Stage: M3 full generation RUNNING (submitted 13:46 with Quân's OK, dry-run $3.88).
 - Next: when done, download to data/private/full-1, run `python ml/smoke_gate.py data/private/full-1 ml/job/train.jsonl data/private/local_test.jsonl` and report bank link rate (all bank rows), German share, thread share, top 10 repeated senders. Then suspicious-only run (600; dry-run + Quân's OK). If bank-with-link > 50%, propose a no-link phishing top-up (~600) after it. Then M4 cleanup (KA§5) and training.
 - App track: A1 done (pending Quân's on-screen confirmation). Next: A2 (CheckMessageIntent in the main target, shortcut, automation, local notification; KB§6-7, §15).
 - Baselines done (stock Qwen + Gemini 3.1 Pro on local_test v2): ml/results/baselines-local_test-v2.md.
+- Gemini 4 baseline NOT run: models.list shows gemini-4-argon, -carbon, -hydrogen, -neon with descriptions that only repeat the name; flagship unclear. Quân asks on #google-deepmind; then run `ml/gemini_baseline.py --model <id>` once with default thinking (needs a no-thinkingConfig option first).
 
 ## Gates passed
 - S0a: .gitignore commit 488482e (only .gitignore); CLAUDE.md and .local/ untracked (git check-ignore proof); cache quick check K§0 pass (venv imports, llama-server /health); distil auth ok (`distil whoami`).
@@ -38,6 +39,8 @@ Updated: 2026-11-28 ~14:20. Solo. ~45 min behind plan.
 
 - Baseline policy = label only (scam labels loud, suspicious quiet); risky-link and strong-signal rules not applied until the link rule is frozen after the fresh unseen-link test.
 - Gemini baseline: gemini-3.1-pro-preview (newest "pro"; gemini-4-* models listed without tier info, not used), thinkingLevel low (lowest allowed), structured output text/x.enum over the 5 labels, temperature 0. Result files hold ids, labels, latency, tokens only (no message text), so they are committed (account is deleted after the event).
+
+- Report rules: every table keeps "real old UK spam" and "written modern scams" as separate rows with a fidelity note; sender assignment documented (real normals: 60 unknown = every 3rd row in fixed-seed order, 120 contact names; real spam: all unknown; written rows as written).
 
 ## Numbers measured (counts)
 - local_test 324 rows: 180 real normals (120 tricky, 60 everyday; 60 with unknown senders); 37 real scams (phishing 7, money_bait 25, suspicious 5); 107 handwritten (21 impersonation, 23 benign-thread rows, 19 hard negatives, 8 genuine-then-spoofed rows, suspicious and scam singles). Labels: normal 226, money_bait 31, suspicious 25, phishing 21, impersonation 21. Sender kinds: unknown 159, contact 146, brand 19.
