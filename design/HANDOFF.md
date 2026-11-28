@@ -114,3 +114,26 @@ Before (Phase 2) → after (Phase 3), iPhone 13, iOS 27.2:
 | ![](screenshots/notifications-en.png) | ![](screenshots/phase3/welcome-de-dark.png) | (Welcome, DE dark: glyph follows dark mode) |
 
 More Phase 3 shots in `screenshots/phase3/` (DHL DE, not judged dark, results at AX size, welcome at AX size, DE notifications).
+
+## Next design session
+
+Rules: no mocked phone UI in any README or pitch visual (real screenshots from the final build only); copy word for word
+from the screenshots, never from the design copy table; commit and push to the `design` branch only (no merges, no pushes
+to main: the main session is the only integrator).
+
+1. **Re-render `design/pitch/hero.png` with real screenshots.** Quân puts the final-build screenshots of scenario 1
+   (lock-screen loud warning + detail screen) in `design/pitch/assets/`. In `hero.html`, replace the HTML-drawn lock
+   screen (`.lock` block) and `assets/detail-loud-en.png` with those two images. Make any copy outside the phones
+   (captions, lead, pills) match what the screenshots show, word for word. The main session changed the claim line that
+   replaces the generic call line. Run `zsh design/pitch/render.sh` and check the PNG.
+2. **Notification copy table in `design/DESIGN.md`.** Add a table per label × EN/DE (title, subtitle, body action line,
+   button) built from the shipped strings in `HoldOn/DesignKit/DKCopy.swift`. Read the main session's integrated version
+   (origin/main), not this branch's copy, because main may have changed strings. Cross-check against the lock-screen
+   screenshot from task 1.
+3. **Numbers slide.** When the numbers arrive, fill the `DATA` block at the top of `design/pitch/numbers-slide.html`
+   (title, headline, footnote, each row's `values` in column order: base, Hold On, Gemini 3.1 Pro, Gemini 4 Carbon; counts
+   with their base, e.g. "32 / 32"), check the "Message data sent off the phone" row, run `render.sh` and check that no
+   dashed placeholder is left.
+
+Already settled: contacts in the background check is proven on the locked phone (read at 19:15; scenario 2 logged a
+saved-contact claim), so `architecture.png` keeps Contacts as a background check.

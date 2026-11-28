@@ -1,0 +1,68 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Hold On · numbers slide</title>
+<link rel="stylesheet" href="s1.css">
+<script>
+/* ===== FILL THIS IN (numbers arrive at 21:00), then run: zsh design/pitch/render.sh =====
+   Any value left as null renders as a dashed placeholder, so an unfinished slide is obvious.
+   Use counts with their base ("32 / 32"), not percentages, to match the README fidelity notes. */
+const DATA = {
+  title: "A 0.6B model on the phone vs. frontier models in the cloud",   // keep to one line (~60 characters)
+  subtitle: "Held-out test set, never used for training · same messages for every model",
+  headline: null,          // e.g. "Fewer false alarms than Gemini 3.1 Pro, and 0 bytes leave the phone"
+  columns: [               // highlight: true = the Hold On column
+    { name: "Qwen3-0.6B", note: "base, untuned", where: "On device" },
+    { name: "Hold On", note: "Qwen3-0.6B fine-tuned with distil labs", where: "On device", highlight: true },
+    { name: "Gemini 3.1 Pro", note: "cloud", where: "Cloud" },
+    { name: "Gemini 4 Carbon", note: "cloud", where: "Cloud" },
+  ],
+  rows: [                  // values in column order; better: "high" | "low" (which direction is good)
+    { label: "Real scams warned loudly", better: "high", values: [null, null, null, null] },
+    { label: "Written scams warned loudly", better: "high", values: [null, null, null, null] },
+    { label: "Escalation threads warned at the money step", better: "high", values: [null, null, null, null] },
+    { label: "False alarms on real everyday texts", better: "low", values: [null, null, null, null] },
+    { label: "Time per check", better: "low", hint: "x.x s", values: [null, null, null, null] },
+    { label: "Message data sent off the phone", better: "low", values: ["0 bytes", "0 bytes", "every message", "every message"] },
+  ],
+  footnote: null,          // e.g. "local_test v2 (n = …). Real scams: UK SMS spam 2004–2012; German and impersonation rows are written. Phone: iPhone 16 Plus."
+};
+</script>
+<style>
+body{width:1920px;height:1080px;overflow:hidden;background:var(--bg);padding:56px 96px 44px;display:flex;flex-direction:column}
+.top{display:flex;justify-content:space-between;align-items:flex-start;gap:40px}
+.brand{display:flex;align-items:center;gap:12px;color:var(--brand);font-weight:700;font-size:24px;flex:none}
+.brand img{width:44px;height:44px;border-radius:10px}
+h1{font-size:50px;letter-spacing:-1px;line-height:1.08;max-width:1500px}
+.sub{font-size:24px;color:var(--neutral);margin-top:10px}
+.headline{margin-top:26px;background:var(--brand);color:#fff;border-radius:22px;padding:20px 28px;font-size:30px;font-weight:700;align-self:flex-start}
+table{margin-top:28px;border-collapse:separate;border-spacing:0;width:100%;background:var(--surface);border-radius:26px;overflow:hidden;box-shadow:0 1px 3px #0001,0 0 0 1px #0000000d}
+th,td{padding:15px 26px;text-align:center;font-size:28px;border-bottom:1px solid #E5E5EA}
+tr:last-child td{border-bottom:none}
+th{font-size:24px;vertical-align:bottom;padding-top:20px}
+th small{display:block;font-weight:500;font-size:17px;color:var(--neutral);margin-top:4px}
+th .where{display:inline-block;margin-top:10px;font-size:15px;font-weight:700;padding:4px 10px;border-radius:99px;background:#E5E5EA;color:#3A3A3C}
+th .where.dev{background:#3730A31a;color:var(--brand)}
+td:first-child,th:first-child{text-align:left;font-weight:600;font-size:24px;width:30%}
+td .dir{display:block;font-size:15px;font-weight:600;color:var(--neutral);margin-top:2px}
+.hl{background:#3730A30f}
+th.hl{background:var(--brand);color:#fff}th.hl small{color:#E4E4FF}th.hl .where{background:#ffffff2a;color:#fff}
+td.hl{font-weight:800;color:var(--brand);font-size:32px}
+.ph{display:inline-block;min-width:120px;border:2px dashed #3730A366;border-radius:10px;color:#3730A388;font-size:18px;font-weight:600;padding:6px 10px}
+.headline .ph{border-color:#ffffff99;color:#ffffffcc;font-size:22px}
+.foot{margin-top:auto;padding-top:18px;font-size:18px;color:var(--neutral);display:flex;justify-content:space-between;gap:30px}
+</style></head><body>
+<div class="top"><div><h1 id="t"></h1><div class="sub" id="s"></div></div><div class="brand"><img src="assets/icon.png" alt="">Hold On</div></div>
+<div class="headline" id="h"></div>
+<table id="tbl"></table>
+<div class="foot"><span id="f"></span><span>0 bytes leave the phone</span></div>
+<script>
+const ph = (what) => '<span class="ph">' + what + '</span>';
+const esc = (s) => String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;');
+document.getElementById('t').textContent = DATA.title;
+document.getElementById('s').textContent = DATA.subtitle;
+document.getElementById('h').innerHTML = DATA.headline ? esc(DATA.headline) : ph('headline: the one number to remember');
+document.getElementById('f').innerHTML = DATA.footnote ? esc(DATA.footnote) : ph('footnote: test set, n, sources, fidelity notes');
+const head = '<tr><th></th>' + DATA.columns.map(c => '<th class="' + (c.highlight ? 'hl' : '') + '">' + esc(c.name) +
+  '<small>' + esc(c.note) + '</small><span class="where ' + (c.where === 'On device' ? 'dev' : '') + '">' + esc(c.where) + '</span></th>').join('') + '</tr>';
+const body = DATA.rows.map(r => '<tr><td>' + esc(r.label) + '<span class="dir">' + (r.better === 'high' ? 'higher is better' : 'lower is better') + '</span></td>' +
+  r.values.map((v, i) => '<td class="' + (DATA.columns[i].highlight ? 'hl' : '') + '">' + (v == null ? ph(r.hint || 'n / N') : esc(v)) + '</td>').join('') + '</tr>').join('');
+document.getElementById('tbl').innerHTML = head + body;
+</script></body></html>

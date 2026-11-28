@@ -1,0 +1,3 @@
+:root{--brand:#3730A3;--brand-2:#A5A6F6;--bg:#F2F2F7;--surface:#FFFFFF;--text:#1C1C1E;--loud:#B3001B;--quiet:#9A4600;--neutral:#545458;--action:#1B7A3A;--amber:#FFB020}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:-apple-system,"SF Pro Text","SF Pro Display",system-ui,sans-serif;color:var(--text);-webkit-font-smoothing:antialiased}
