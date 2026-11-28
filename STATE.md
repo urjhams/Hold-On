@@ -1,11 +1,10 @@
 # STATE (Hold On, Big Berlin Hack)
-Updated: 2026-11-28 ~15:05. Solo. Quân away until ~16:00 with a pre-approved list (train 0.6B if criteria hold, then 1.7B challenger, M5, A3 Mac-only, link test, README).
+Updated: 2026-11-28 ~16:10. Solo. Quân back with the phone; away list done except the 1.7B challenger (running).
 
 ## Now
-- ML: M4 training Qwen3-0.6B RUNNING (submitted 15:00, pre-approved, dry-run $0.08) on cleaned dataset v1 (2364 rows). Next: on success train Qwen3-1.7B on the SAME dataset (pre-approved <= $1), then M5 (merge, Q8_0, parity, replay local_test, 4-model table).
-- App: A3 done on the Mac (HoldOnCore tests green, link rules frozen, link test scored rule-alone). No device installs while Quân is away.
-- gemini-4-carbon baseline running in the background.
-- At the end: REPORT_AWAY.md in ~/Downloads + this file.
+- ML: M4 + M5 for Qwen3-0.6B DONE (parity 324/324, Q8_0 639 MB, local_test replayed). Qwen3-1.7B challenger training RUNNING (submitted ~16:00, $0.19). Next: replay it (Q8_0 only), apply the §7 decision rule, write the decision here.
+- App: next is I1 (trained Q8_0 into the app, demo scenarios 1-4 on the phone): needs Quân (phone).
+- Away report: ~/Downloads/REPORT_AWAY.md (not in the repo).
 
 ## Gates passed
 - S0a: .gitignore commit 488482e (only .gitignore); CLAUDE.md and .local/ untracked (git check-ignore proof); cache quick check K§0 pass (venv imports, llama-server /health); distil auth ok (`distil whoami`).
@@ -15,13 +14,15 @@ Updated: 2026-11-28 ~15:05. Solo. Quân away until ~16:00 with a pre-approved li
 - Baselines: prompt parity 324/324 (ml/prompt.py chat_prompt vs llama-server /apply-template); stock Qwen3-0.6B and gemini-3.1-pro-preview each run ONCE over local_test v2, 0 Gemini errors.
 - M3 (main part): full generation JOB_SUCCESS 14:39.
 - A2 PASSED 14:41 (Quân screenshot): locked phone showed the Time Sensitive "DEBUG: normal · 1.40 s" notification next to the incoming SMS; sender variable arrived ("HoldOn"). Chain: Vonage SMS (alphanumeric sender "HoldOn", text only) -> Shortcuts notification automation -> CheckMessageIntent ran in the background: start + done logged, body length matched exactly (one text variable, no duplication), label normal, total 1405 ms.
+- M4: Qwen3-0.6B trained (JOB_SUCCESS ~15:58); distil eval base 8/26 -> tuned 24/26.
+- M5 (0.6B): merged, Q8_0 + Q4_K_M, model_client system prompt == task_description, prompt parity 324/324, local_test replayed once per quantization; link test full chain scored once.
 - M3: full + suspicious-only generation done (JOB_SUCCESS 14:39 / ~14:58).
 - M4 cleanup: cleaned-1 = 63 seeds + 2301 rows; labels imp 471 / phish 469 / money_bait 309 / suspicious 360 / normal 755 (19.9/19.8/13.1/15.2/31.9%); threads 41.2%; 0 exact and 0 near-dup (max Jaccard 0.587) vs local_test; no train row equals a test row. Training criteria (labels >= 8%, threads >= 30%, 0 overlap, price <= $1) all held -> training submitted.
 - A3 (Mac): 34 HoldOnCore tests green after the adversarial review fixes (e14eb1b); generic iOS build OK (no install: phone away). Before that: 31 tests green (pre-filter, history, policy B + safety rule incl. demo scenarios 1-4 with fixed labels, signals on KA§4b examples, prompt parity 10 edge cases); Swift/Python signal parity 3642/3642.
 - M2: smoke-1 JOB_SUCCESS 13:24; gate failed 3 checks (see Numbers); Quân read 5 thread rows; smoke-2 skipped by decision.
 
 ## Running jobs
-- none on distil (IDs in .local/distil-ids.md). Background: gemini-4-carbon baseline.
+- Qwen3-1.7B challenger training (IDs in .local/distil-ids.md).
 
 ## Decisions today (with reason)
 - Kept GitHub's initial commit (LICENSE, README, Xcode .gitignore): already on origin; rewriting needs a force push (not allowed). Our first commit touches only .gitignore.
@@ -72,9 +73,18 @@ Updated: 2026-11-28 ~15:05. Solo. Quân away until ~16:00 with a pre-approved li
 - A2 on the phone: intent total 1405 ms (load 770, prompt 569 for 288 tokens), peak footprint 211 MB.
 - Vonage: 1 SMS, EUR 0.10; credit left ~21.90.
 - Fresh unseen-link test (178 rows), link rule alone: controls 0 of 20 escalated; de 48 of 50 escalated (1 no link detected); intl Unit42 2026-02 smishing 10 of 12; intl Unit42 2025 smishing 49 of 51; intl UK brands 6 of 8; intl Unit42 2026-07 DMV (SMS not stated) 21 of 37 (8 bare hosts on TLDs the matcher does not know: no link detected). Report per region; never tune on it.
-- Spend so far: distil smoke $0.17, full run $3.88, suspicious-only $0.78, training 0.6B $0.08 (dry-run prices); Gemini baseline ~$0.63 (estimate). distil balance ~$199.
+- M5, local_test v2, full app policy (policy B + safety rule, matcher v2), trained Qwen3-0.6B Q8_0: real old UK spam loud 32 of 32; written modern scams loud 40 of 41 (1 quiet); real normals flagged 48 of 180, loud 5 of 180 (tricky 34/5 of 120, everyday 14/0 of 60; contact 14/3 of 120, unknown 34/2 of 60); written normals flagged 3 of 46; escalation threads final loud 9 of 9; harmless threads never flagged 7 of 10; spoof threads 4 of 4; exact label 265 of 324. Mac llama-server ~140 ms/message.
+- Same, Q4_K_M (373 MB): real normals flagged 41, loud 11 of 180; scams loud 32 + 41; exact 274 of 324. Q8_0 stays (fewer LOUD false alarms).
+- Same policy, Gemini 3.1 Pro: real normals flagged 26 / loud 7; Gemini 4 Carbon: 4 / 1; both 32 of 32 + 41 of 41 scams loud. Stock Qwen: 0 / 0 flagged, scams loud 5 + 18.
+- Gemini 4 Carbon (default thinking): exact 317 of 324; latency mean 11.3 s, median 5.9 s, p95 42 s; 0 errors, 7 retries.
+- Link test full chain (trained Q8_0, matcher v2): controls 1 of 20 loud (4 quiet); de 48 of 50 loud; Unit42 2026-02 10 of 12; Unit42 2025 50 of 51; UK brands 7 of 8; DMV 26 loud + 11 quiet of 37.
+- Parallel distil jobs refused on this account ("already running as many jobs as it can at once"); challenger queued after the main job; Qwen3.5-0.8B not attempted.
+- Spend so far: distil smoke $0.17, full run $3.88, suspicious-only $0.78, training 0.6B $0.08, training 1.7B $0.19 (dry-run prices); Gemini baseline ~$0.63 (estimate). distil balance ~$199.
 
 ## Open problems
+- Main model weakness: quiet "suspicious" on real normals from unknown senders (34 of 60). Loud false alarms 5 of 180.
+- 4 kept family-role rows (Oma/Grandma relaying a bank caller's code) arguably mislabelled impersonation: Quân to decide for the next dataset.
+- Vonage: no German numbers via the API; UK mobile EUR 1 setup + EUR 1/month (not rented).
 - DEMO SCRIPT (note for Quân, check later): with the trained labels, the "Hallo Mama" opener from an unknown number is itself "suspicious" -> QUIET alert on the opener; the "neue Nummer" small talk is the same level -> NO alert; the money request -> LOUD, quoting the opener. CLAUDE.md §9 scenario 1 says opener no alert / small talk quiet: update the demo script and video narration once the trained model is on the phone.
 - Link matcher v2 (after the A3 code review, synthetic inputs): emoji-adjacent links, IDN hosts, userinfo with a scheme, "da.Top" sentence starts, bare dotted quads. The rule-alone link-test score (once, matcher v1, commit 61f9e7c) was NOT re-run; the full-chain score will use v2 and says so. A clean v2 rule score needs a new fresh link set.
 - Link matcher misses bare hosts on TLDs outside its list (8 of 37 DMV rows). A fix needs a NEW fresh link set to score on (KB§3b step 6).
