@@ -1,10 +1,10 @@
 # STATE (Hold On, Big Berlin Hack)
-Updated: 2026-11-28 ~16:15. Solo.
+Updated: 2026-11-28 ~16:45. Solo.
 
 ## Now
-- I1: trained v1 Q8_0 in the app; on-device parity and demo scenarios 1-4 PASSED (scripted through the real pipeline). WAITING for Quân: a real iMessage to the locked phone (trigger re-check promised in A2), and which sender the phone showed for the UK-number SMS.
-- ML background: data v2 workflow (fresh_check_v3 blind, 600 unknown-sender normals, relabel 4, cleanup, retrain, M5, decision). 1.7B challenger training running; §7 decision when done.
-- Vonage UK number rented (EUR 1 + 1/month); one test SMS sent.
+- URGENT finding handled: the iOS 27 notification trigger passes the literal "No Name" as Sender for an unknown number (proven from the run-log hash of the UK test SMS). Fixed: placeholders count as UNKNOWN (safety rule + strong signal fire); v1 stopgap model sender "+44 7700 900000" for placeholders; shared "No Name" thread: loud always posts, 60-minute history; Reset history button. All installed on the phone.
+- WAITING for Quân: (1) Shortcuts test whether the Sender variable carries a phone number (steps in the chat); (2) one real end-to-end message from an unknown sender, phone locked (the earlier iMessage never reached the intent: no run logged).
+- ML background: data v2 relaunched with "No Name" train-serve consistency (70% of Messages unknown-phone senders -> "No Name"; scored on both sender forms). 1.7B challenger training running; §7 decision when done.
 
 ## Gates passed
 - S0a: .gitignore commit 488482e (only .gitignore); CLAUDE.md and .local/ untracked (git check-ignore proof); cache quick check K§0 pass (venv imports, llama-server /health); distil auth ok (`distil whoami`).
@@ -58,6 +58,9 @@ Updated: 2026-11-28 ~16:15. Solo.
 
 - A3 review (2 adversarial lenses, 16 findings, all fixed): the safety rule now runs even when the model fails or the prompt is too long (retry without history first); level and quote are derived from the 7-day/4-message window (a risky message that ages out lets a later scam alert again); one check at a time (AsyncMutex) so back-to-back messages see each other's history; an unreadable history file is never overwritten; senders normalised (bidi marks) and number-only/empty/"Unknown" senders count as unknown; pre-filter never skips bodies with links/money/gift cards and matches short notices exactly; sender hash in logs is a keyed HMAC; brand-ID alert title "Risky link in a message claiming to be <brand>".
 
+- "No Name" stopgap for v1 (replayed all 159 unknown-sender rows of local_test v2, full policy): original numbers: real normals flagged/loud 34/2 of 60, scams loud 65 of 66, suspicious flagged 25 of 25; literal "No Name": 18/2, 63 of 66, 21 of 25; fixed "+44 7700 900000": 29/2, 65 of 66, 24 of 25 (same label as the original on 149 of 159). Picked the fixed placeholder for v1 (scam recall equal to real numbers). v2 trains on "No Name" and will drop the stopgap if it passes.
+- Shared "No Name" sender rules (Quân): loud results always post (no rise rule), quiet keeps the rise rule; the shared history keeps 60 minutes (identified senders 7 days). README "Known limits" states the cost.
+
 ## Numbers measured (counts)
 - local_test 324 rows: 180 real normals (120 tricky, 60 everyday; 60 with unknown senders); 37 real scams (phishing 7, money_bait 25, suspicious 5); 107 handwritten (21 impersonation, 23 benign-thread rows, 19 hard negatives, 8 genuine-then-spoofed rows, suspicious and scam singles). Labels: normal 226, money_bait 31, suspicious 25, phishing 21, impersonation 21. Sender kinds: unknown 159, contact 146, brand 19.
 - train (seeds) 63: imp 11, phish 9, money_bait 10, suspicious 15, normal 18; 11 rows with history. distil_eval 26.
@@ -84,6 +87,8 @@ Updated: 2026-11-28 ~16:15. Solo.
 - Spend so far: distil smoke $0.17, full run $3.88, suspicious-only $0.78, training 0.6B $0.08, training 1.7B $0.19 (dry-run prices); Gemini baseline ~$0.63 (estimate). distil balance ~$199.
 
 ## Open problems
+- Unknown senders cannot be told apart unless the Shortcuts Sender variable yields the phone number (Quân testing).
+- Real iMessage end-to-end on the trained build not confirmed yet (the iMessage sent ~16:20 never reached the intent).
 - Main model weakness: quiet "suspicious" on real normals from unknown senders (34 of 60). Loud false alarms 5 of 180.
 - 4 kept family-role rows (Oma/Grandma relaying a bank caller's code) arguably mislabelled impersonation: Quân to decide for the next dataset.
 - Vonage: UK mobile number rented 16:05 (EUR 1 setup + EUR 1/month, stored in .local/keys.env). Germany: no numbers via the API. Which sender the German phone shows: Quân to report.
