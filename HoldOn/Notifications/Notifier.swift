@@ -6,7 +6,13 @@ import UserNotifications
 enum Notifier {
     static let delegate = NotificationDelegate()
 
-    static func installDelegate() { UNUserNotificationCenter.current().delegate = delegate }
+    static let claimCategory = "contact_claim", callAction = "call_saved"
+
+    static func installDelegate() {
+        UNUserNotificationCenter.current().delegate = delegate
+        let call = UNNotificationAction(identifier: callAction, title: "Call on the saved number", options: [.foreground])
+        UNUserNotificationCenter.current().setNotificationCategories([UNNotificationCategory(identifier: claimCategory, actions: [call], intentIdentifiers: [])])
+    }
 
     static func requestAuthorization() async -> Bool {
         (try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge])) ?? false
@@ -31,7 +37,7 @@ enum Notifier {
     /// Real alert (policy B + safety rule): loud = Time Sensitive, quiet = passive (Notification Center only).
     /// Minimal copy for A3 (title = scam type, sender + excerpt + one action); polished in A4.
     static func postAlert(level: AlertLevel, reason: AlertPolicy.Reason, label: Label, sender: String, senderKind: SenderKind,
-                          body: String, quote: String?) async {
+                          body: String, quote: String?, claim: ContactClaim? = nil) async {
         guard level > .none else { return }
         let c = UNMutableNotificationContent()
         if reason == .riskyLinkUnknownSender {
@@ -43,6 +49,13 @@ enum Notifier {
         var text = NotificationCopy.senderLine(sender: sender, excerpt: excerpt(body))
         if let quote, quote != body { text += "\nEarlier: “\(excerpt(quote, 60))”" }
         text += "\n" + action(label, reason: reason)
+        if let claim, let name = claim.contactName, claim.canCall {
+            // Section 6c: added on top of the reason's action (never replaces "Don't open the link"). Names the saved
+            // contact on the user's own screen only and offers ONE call on the SAVED number. Without permission: unchanged copy.
+            text += "\nMentions \(name): call \(name) on the number you saved before replying."
+            c.categoryIdentifier = claimCategory
+            c.userInfo = ["contact_id": claim.contactID ?? ""]
+        }
         c.body = text
         c.interruptionLevel = level == .loud ? .timeSensitive : .passive
         c.threadIdentifier = sender
@@ -93,6 +106,10 @@ final class NotificationDelegate: NSObject, UNUserNotificationCenterDelegate, Se
         async -> UNNotificationPresentationOptions { [.banner, .list, .sound] }
 
     func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
+        if response.actionIdentifier == Notifier.callAction, let id = response.notification.request.content.userInfo["contact_id"] as? String, !id.isEmpty {
+            await ContactsIndex.callSaved(id: id)
+            return
+        }
         RunLog.write(["event": "tap", "id": response.notification.request.identifier]) // detail screen comes in A4
     }
 }

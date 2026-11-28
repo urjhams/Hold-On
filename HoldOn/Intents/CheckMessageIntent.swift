@@ -63,10 +63,16 @@ struct CheckMessageIntent: AppIntent {
         }
         let signals = SignalExtractor.extract(body: body, sender: sender)
         let gate = ConfidenceGate.assess(body)
+        // Section 6c: in memory only; the log gets the KIND of claim, never a name (hard rule 8).
         let state = await history.state(app: app, sender: sender, now: now)
+        // Section 6c: in memory only; the log gets the KIND of claim, never a name (hard rule 8). Contacts are read only
+        // for unknown senders; the thread is searched too, so the loud follow-up still names the contact.
+        let claim = signals.senderKind == .unknown
+            ? ContactClaims.detect(body: body, history: state.messages.map(\.text), senderKind: signals.senderKind, contacts: ContactsIndex.load())
+            : nil
         guard let model = ModelLocator.current() else {
             RunLog.write(base.merging(["event": "error", "error": "no model file"]) { $1 })
-            await safetyRuleOnly(app: app, sender: sender, body: body, signals: signals, state: state, now: now)
+            await safetyRuleOnly(app: app, sender: sender, body: body, signals: signals, state: state, now: now, claim: claim)
             return "error"
         }
         // "start" before loading: a start without "done" reveals a killed run (KB§7). No message text or raw sender in the log.
@@ -95,27 +101,28 @@ struct CheckMessageIntent: AppIntent {
             fields["trusted"] = "\(gate.trusted)"
             fields["gate"] = gate.reason
             fields["lang"] = gate.language
+            fields["contact_claim"] = claim == nil ? "none" : (claim!.canCall ? "saved_contact" : "role")
             RunLog.write(fields)
             if d.post {
-                await Notifier.postAlert(level: d.level, reason: d.reason, label: label, sender: sender, senderKind: signals.senderKind, body: body, quote: d.quote)
+                await Notifier.postAlert(level: d.level, reason: d.reason, label: label, sender: sender, senderKind: signals.senderKind, body: body, quote: d.quote, claim: claim)
                 RunLog.write(["event": "posted", "source": "intent", "level": "\(d.level)"])   // timestamp = warning time
             }
             if Notifier.debugEveryCheck { await Notifier.postDebug(label: "\(r.label) → \(d.level)", totalMs: r.totalMs, sender: sender, body: body) }
             return r.label
         } catch {
             RunLog.write(base.merging(["event": "error", "model": model.lastPathComponent, "error": "\(error)"]) { $1 })
-            await safetyRuleOnly(app: app, sender: sender, body: body, signals: signals, state: state, now: now)
+            await safetyRuleOnly(app: app, sender: sender, body: body, signals: signals, state: state, now: now, claim: claim)
             if Notifier.debugEveryCheck { await Notifier.postDebug(label: "error", totalMs: 0, sender: sender, body: "\(error)") }
             return "error"
         }
     }
 
     /// The deterministic safety rule is a second line of defence: it still runs when the model cannot (CLAUDE.md §6, §11).
-    private static func safetyRuleOnly(app: String, sender: String, body: String, signals: Signals, state: SenderState, now: Date) async {
+    private static func safetyRuleOnly(app: String, sender: String, body: String, signals: Signals, state: SenderState, now: Date, claim: ContactClaim? = nil) async {
         let d = AlertPolicy.decide(label: .normal, signals: signals, body: body, state: state, sharedSender: SignalExtractor.isPlaceholder(sender))
         try? await history.record(app: app, sender: sender, body: body, level: d.level, now: now)
         RunLog.write(["event": "fallback", "source": "intent", "level": "\(d.level)", "reason": d.reason.rawValue, "posted": "\(d.post)"])
-        if d.post { await Notifier.postAlert(level: d.level, reason: d.reason, label: .normal, sender: sender, senderKind: signals.senderKind, body: body, quote: d.quote) }
+        if d.post { await Notifier.postAlert(level: d.level, reason: d.reason, label: .normal, sender: sender, senderKind: signals.senderKind, body: body, quote: d.quote, claim: claim) }
     }
 
     static func signalSummary(_ s: Signals) -> String {
