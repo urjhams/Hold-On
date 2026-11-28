@@ -59,6 +59,14 @@ public actor HistoryStore {
         try save(all)
     }
 
+    /// Forget one sender's thread (demo/debug runs only).
+    public func clear(app: String, sender: String) throws {
+        var all = try load()
+        all[Self.key(app: app, sender: sender)] = nil
+        cache = all
+        try save(all)
+    }
+
     static func pruned(_ s: SenderState, now: Date) -> SenderState {
         SenderState(messages: Array(s.messages.filter { now.timeIntervalSince($0.date) <= maxAge }.suffix(maxMessages)))
     }

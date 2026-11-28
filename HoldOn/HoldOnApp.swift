@@ -23,6 +23,7 @@ struct ContentView: View {
     @State private var running = false
     @State private var notifStatus = ""
     @AppStorage(Notifier.debugKey) private var debugEveryCheck = false
+    @State private var checkResult = ""
 
     var body: some View {
         VStack(spacing: 16) {
@@ -41,6 +42,11 @@ struct ContentView: View {
             if let error { Text(error).foregroundStyle(.red).font(.caption) }
             Divider()
             Toggle("Debug: notify every check", isOn: $debugEveryCheck).font(.caption)
+            HStack {
+                Button("Parity check") { Task { checkResult = "running…"; checkResult = await DeviceChecks.parity() } }
+                Button("Demo scenarios") { Task { checkResult = "running…"; checkResult = await DeviceChecks.demoScenarios() } }
+            }.buttonStyle(.bordered).font(.caption).disabled(running)
+            if !checkResult.isEmpty { Text(checkResult).font(.caption.monospaced()) }
             Text(notifStatus).font(.caption).foregroundStyle(.secondary)
             Button("Test notification") {
                 Task { await Notifier.postDebug(label: "test", totalMs: 0, sender: "Hold On", body: "Notifications work."); notifStatus = await Notifier.status() }
@@ -50,7 +56,10 @@ struct ContentView: View {
         .task {
             _ = await Notifier.requestAuthorization() // first foreground launch asks; later launches return the stored answer
             notifStatus = await Notifier.status()
-            if ProcessInfo.processInfo.arguments.contains("-autorun") { await classify() }
+            let args = ProcessInfo.processInfo.arguments
+            if args.contains("-autorun") { await classify() }
+            if args.contains("-paritycheck") { checkResult = await DeviceChecks.parity() }
+            if args.contains("-demoscenarios") { checkResult = await DeviceChecks.demoScenarios() }
         }
     }
 
