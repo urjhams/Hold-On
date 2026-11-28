@@ -1,0 +1,38 @@
+{
+  "model": "gemini-4-carbon",
+  "date": "2026-11-28T15:42:43",
+  "test": "local_test-v2",
+  "rows": 324,
+  "answered": 324,
+  "errors": 0,
+  "settings": {
+    "temperature": 0,
+    "responseMimeType": "text/x.enum",
+    "responseSchema": "STRING enum of the 5 labels",
+    "thinking": "default (no thinkingConfig)",
+    "thinkingConfig": null,
+    "systemInstruction": "job_description.json task_description",
+    "max_retries_per_row": 2,
+    "min_interval_s": 0.5
+  },
+  "mime_note": null,
+  "latency_ms": {
+    "mean": 11285.7,
+    "median": 5891.4,
+    "p95": 41960.6
+  },
+  "tokens": {
+    "prompt": 122655,
+    "output": 1774,
+    "thoughts": 28018,
+    "total": 152447
+  },
+  "tokens_per_message_mean": {
+    "prompt": 378.6,
+    "output": 5.5,
+    "thoughts": 86.5,
+    "total": 470.5
+  },
+  "retries": 7,
+  "cost_usd": "unknown (no reliable list price for this model)"
+}

@@ -1,6 +1,7 @@
 """Side-by-side metrics for local_test result files (CLAUDE.md §8). Counts only, no message text.
 
 Usage: python -I ml/report.py ml/results/a.jsonl ml/results/b.jsonl [--out ml/results/report.md] [--test data/private/local_test.jsonl]
+       A result arg may be "path=Column name" to set the column header (default: derived from the file name).
 
 Alert policy here = LABEL ONLY: impersonation/phishing/money_bait = loud, suspicious = quiet, normal = none.
 The safety rule (risky link + unknown sender) and the strong-signal rule are NOT applied (frozen later, CLAUDE.md §6/§8).
@@ -47,8 +48,9 @@ def main():
     rows = [r for r in rows if r.get("lang") != "out_of_scope" and r.get("kind") != "out_of_scope"]
     by_id = {r["id"]: r for r in rows}
     models, preds, recs = [], {}, {}
-    for p in a.results:
-        m = name_of(p)
+    for spec in a.results:
+        p, _, disp = spec.partition("=")
+        m = disp.strip() or name_of(p)
         models.append(m)
         rr = [json.loads(l) for l in Path(p).read_text().splitlines() if l.strip()]
         recs[m] = rr
@@ -237,17 +239,30 @@ def main():
 
     # e. latency / tokens
     w("\n### e. Latency and tokens per message\n")
-    w("| Model | mean ms | median ms | p95 ms | prompt tok mean | output tok mean | thought tok mean | errors |")
-    w("|---|---|---|---|---|---|---|---|")
-    for m in models:
-        rr = recs[m]
-        lat = sorted(x["latency_ms"] for x in rr if x.get("latency_ms") is not None and x.get("pred"))
-        mean = lambda k: (f"{statistics.mean([x[k] for x in rr if x.get(k) is not None]):.1f}"
-                          if any(x.get(k) is not None for x in rr) else "-")
-        p95 = lat[min(len(lat) - 1, int(0.95 * len(lat)))] if lat else None
-        w(f"| {m} | {statistics.mean(lat):.0f} | {statistics.median(lat):.0f} | {p95:.0f} | {mean('prompt_tokens')} | "
-          f"{mean('completion_tokens')} | {mean('thought_tokens')} | {sum(1 for x in rr if x.get('error'))} |" if lat else f"| {m} | - | - | - | - | - | - | - |")
-    w("\nLlama latency = Mac llama-server wall clock (not the phone). Gemini latency = wall clock per request from the Mac, incl. network.")
+    def lat_of(m):
+        return sorted(x["latency_ms"] for x in recs[m] if x.get("latency_ms") is not None and x.get("pred"))
+
+    def lat_stat(m, f):
+        lat = lat_of(m)
+        return f"{f(lat):.0f}" if lat else "-"
+
+    def tok_mean(m, k):
+        v = [x[k] for x in recs[m] if x.get("pred") and x.get(k) is not None]
+        return f"{statistics.mean(v):.1f}" if v else "-"
+    w("| Measure | " + " | ".join(models) + " |")
+    w("|---|" + "---|" * len(models))
+    for label, fn in (
+            ("latency mean ms per message", lambda m: lat_stat(m, statistics.mean)),
+            ("latency median ms per message", lambda m: lat_stat(m, statistics.median)),
+            ("latency p95 ms per message", lambda m: lat_stat(m, lambda l: l[min(len(l) - 1, int(0.95 * len(l)))])),
+            ("prompt tokens mean", lambda m: tok_mean(m, "prompt_tokens")),
+            ("output tokens mean", lambda m: tok_mean(m, "completion_tokens")),
+            ("thinking tokens mean", lambda m: tok_mean(m, "thought_tokens")),
+            ("rows with error", lambda m: f"{sum(1 for x in recs[m] if x.get('error'))} of {len(recs[m])}"),
+            ("retries", lambda m: str(sum(x.get("attempts", 1) - 1 for x in recs[m])) if any("attempts" in x for x in recs[m]) else "-")):
+        w(f"| {label} | " + " | ".join(fn(m) for m in models) + " |")
+    w("\nLatency over answered rows only; p95 = sorted[int(0.95 n)].")
+    w("\nQwen latency = Mac llama-server (llama.cpp) wall clock (not the phone). Gemini latency = wall clock per request from the Mac, incl. network.")
     w("\n" + FIDELITY)
 
     text = "\n".join(out) + "\n"
