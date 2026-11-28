@@ -10,7 +10,7 @@ LINK = re.compile(r"(?<![\w@.-])(?:(https?)://)?(?:([\w.-]+\.[a-z]{2,24})@)?((?:
 IP = re.compile(r"^\d{1,3}(\.\d{1,3}){3}$")
 MONEY = re.compile(r"(?:[€£$]\s?\d[\d.,]*|\d[\d.,]*\s?(?:€|eur\b|euro\b|£|gbp\b|usd\b|dollars?\b|pounds?\b)|\b(?:überweis\w*|echtzeitüberweisung|vorstrecken|leihen|geld schicken|geld senden|bank ?transfer|wire (?:me|the|money)|send (?:me )?(?:the )?money|venmo|zelle|cash ?app|paypal freunde|iban)\b)", re.I)
 GIFT = re.compile(r"\b(?:gift ?cards?|giftcards?|vouchers?|gutscheine?\w*|geschenkkarten?|google[- ]play(?:[- ]karten?| cards?)?|apple[- ](?:gift ?cards?|karten?|geschenkkarten?)|itunes|steam[- ]?(?:cards?|karten?)|paysafe ?card|amazon[- ](?:gutschein\w*|gift ?cards?|vouchers?))\b", re.I)
-CODE = re.compile(r"\b(?:send|forward|share|screenshot|schick\w*|sende\w*|weiterleit\w*|leite)\b[^.!?\n]{0,40}\b(?:code|tan|pin|bestätigungscode|verification code)\b", re.I)
+CODE = re.compile(r"\b(?:send|forward|share|screenshot|schick\w*|sende\w*|weiterleit\w*|leite)\b[^.!?\n]{0,40}\b(?:code|tan|pin|bestätigungscode|verification code)\b|\b(?:code|tan|pin|bestätigungscode)\b[^.!?\n]{0,30}\b(?:weiterleit\w*|schick\w*|send\w*|senden|geben)\b", re.I)
 
 
 def one_line(s):
@@ -55,6 +55,9 @@ def links(body, rules=RULES):
     out = []
     for m in LINK.finditer(body):
         scheme, userinfo, host, path = m.group(1), m.group(2), (m.group(3) or "").lower().strip("."), m.group(4)
+        if userinfo and not scheme and not userinfo.lower().startswith("www.") \
+                and userinfo.lower().split(".")[-1] not in rules["extra_tlds"]:
+            continue  # an email address, not the userinfo trick
         is_ip = bool(IP.match(host))
         tld = host.split(".")[-1]
         looks = scheme or userinfo or path or is_ip or host.startswith("www.") or len(tld) == 2 \

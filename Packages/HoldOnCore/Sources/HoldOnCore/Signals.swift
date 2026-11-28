@@ -73,7 +73,7 @@ public enum SignalExtractor {
     static let moneyPattern = #"(?:[€£$]\s?\d[\d.,]*|\d[\d.,]*\s?(?:€|eur\b|euro\b|£|gbp\b|usd\b|dollars?\b|pounds?\b)|\b(?:überweis\w*|echtzeitüberweisung|vorstrecken|leihen|geld schicken|geld senden|bank ?transfer|wire (?:me|the|money)|send (?:me )?(?:the )?money|venmo|zelle|cash ?app|paypal freunde|iban)\b)"#
     static let giftPattern = #"\b(?:gift ?cards?|giftcards?|vouchers?|gutscheine?\w*|geschenkkarten?|google[- ]play(?:[- ]karten?| cards?)?|apple[- ](?:gift ?cards?|karten?|geschenkkarten?)|itunes|steam[- ]?(?:cards?|karten?)|paysafe ?card|amazon[- ](?:gutschein\w*|gift ?cards?|vouchers?))\b"#
     // Code requests: logged and highlighted only, never a strong signal (§6).
-    static let codePattern = #"\b(?:send|forward|share|screenshot|schick\w*|sende\w*|weiterleit\w*|leite)\b[^.!?\n]{0,40}\b(?:code|tan|pin|bestätigungscode|verification code)\b"#
+    static let codePattern = #"\b(?:send|forward|share|screenshot|schick\w*|sende\w*|weiterleit\w*|leite)\b[^.!?\n]{0,40}\b(?:code|tan|pin|bestätigungscode|verification code)\b|\b(?:code|tan|pin|bestätigungscode)\b[^.!?\n]{0,30}\b(?:weiterleit\w*|schick\w*|send\w*|senden|geben)\b"#
 
     public static func senderKind(_ sender: String, rules: LinkRules = .shared) -> SenderKind {
         let t = PromptBuilder.oneLine(sender)
@@ -93,6 +93,9 @@ public enum SignalExtractor {
         for m in re.matches(in: body, range: NSRange(location: 0, length: ns.length)) {
             func g(_ i: Int) -> String? { m.range(at: i).location == NSNotFound ? nil : ns.substring(with: m.range(at: i)) }
             let scheme = g(1), userinfo = g(2), path = g(4)
+            // "name@domain" without a scheme is an email unless the part before "@" looks like a domain (www.brand.com@...).
+            if let u = userinfo, scheme == nil, !u.lowercased().hasPrefix("www."),
+               !rules.extra_tlds.contains(String(u.lowercased().split(separator: ".").last ?? "")) { continue }
             let host = (g(3) ?? "").lowercased().trimmingCharacters(in: CharacterSet(charactersIn: "."))
             let isIP = host.range(of: #"^\d{1,3}(\.\d{1,3}){3}$"#, options: .regularExpression) != nil
             let tld = host.split(separator: ".").last.map(String.init) ?? ""
