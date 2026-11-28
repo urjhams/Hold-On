@@ -266,7 +266,7 @@ class SenderShuffler:
                 self.used_keys.add(key)
                 self.used.add(val)
                 return val
-        raise RuntimeError("fictional range exhausted")
+        raise RuntimeError(f"fictional range exhausted: {key[0] if isinstance(key, tuple) else key}")
 
     def _first(self, lang, gender=None):
         g = gender or self.rng.choice("mf")
@@ -354,7 +354,11 @@ class SenderShuffler:
                     t[i] = (self._last(lang) if as_last else self._first(lang, gender)) + suffix
                     first_done = True
             return ("~" if tilde else "") + "".join(t) + paren
-        return self._unique(mk), kind, False
+        try:
+            return self._unique(mk), kind, False
+        except RuntimeError:  # ponytail: small first-name pool used up ("~Lauren"): add a last name
+            self.stats[kind + "_with_last"] += 1
+            return self._unique(lambda: mk().removesuffix(paren) + " " + self._last(lang) + paren), kind, False
 
 
 # ---------------------------------------------------------------- helpers
