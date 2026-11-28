@@ -14,7 +14,9 @@ SCAM = {"impersonation", "phishing", "money_bait"}
 SETS = {
     ("local_test v2", "numbers"): ("data/private/local_test.jsonl", "trained-qwen3-0.6b-q8_0.local_test-v2.jsonl", 0),
     ("local_test v2", "No Name"): ("data/private/local_test_v2_nn.jsonl", "trained-qwen3-0.6b-v1-q8_0.local_test-v2-nn.jsonl", 0),
+    ("local_test v2", "stand-in"): ("data/private/local_test_v2_standin.jsonl", "trained-qwen3-0.6b-v1-q8_0.local_test-v2-standin.jsonl", 0),
     ("fresh_check_v3", "numbers"): ("data/private/fresh_check_v3.jsonl", "trained-qwen3-0.6b-v1-q8_0.fresh_check_v3.jsonl", 1),
+    ("fresh_check_v3", "stand-in"): ("data/private/fresh_check_v3_standin.jsonl", "trained-qwen3-0.6b-v1-q8_0.fresh_check_v3-standin.jsonl", 1),
     ("fresh_check_v3", "No Name"): ("data/private/fresh_check_v3_nn.jsonl", "trained-qwen3-0.6b-v1-q8_0.fresh_check_v3-nn.jsonl", 1),
 }
 
