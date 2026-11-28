@@ -153,6 +153,63 @@ Screenshots (iPhone 13 simulator, iOS 27.2, DesignKit mock data, harness app in 
 | ![](screenshots/round2/before-welcome.png) | (unchanged) | Welcome |
 | | ![](screenshots/round2/after-automation.png) | Automation steps (placeholders until shortcut-N.png lands) |
 
+## Handoff 4 (round 2b): detail entrance + Settings (picked: B and S1 on `design/round2-options.html`)
+
+Still no notification string change (`DKCopy.swift` untouched). Options canvas: [round2-options.html](round2-options.html).
+
+**Detail entrance (option B "read in order" + timeline reveal)**, in `DKConversationDetailView.swift`. Nothing to wire.
+- Only on the **first open of a loud warning** (`DKEntranceMemory`, UserDefaults key `dk.entrance.played`, last 200 ids,
+  id = sender + newest message id). Revisits, quiet and grey states: no motion, no haptic.
+- t=0: verdict and call button already drawn and tappable; one `.sensoryFeedback(.warning)` haptic; the level triangle
+  wiggles once; VoiceOver focus moves to the headline.
+- t=150-450 ms: why line and fact chips fade in and rise 8 pt, 70 ms apart.
+- t≈700 ms: one nudge on the call button (scale 1.03 + soft green glow). Never loops.
+- When the timeline is ≥ 60 % on screen: the "It started here" outline draws once and the signal marks fade in.
+- Reduce Motion: no motion, everything already drawn, haptic stays.
+- Timeline marks: drawn once the reasons are in and the timeline is ≥ 60 % on screen (checked again after the entrance).
+- Demo/recording: launch argument `-dkReplayEntrance` replays it on every open (for the video takes).
+
+**Settings (option S1)**: new `HoldOn/DesignKit/DKSettingsView.swift`. iPhone-Settings look: colour tiles, status on the
+right, every row goes to where it is fixed; Privacy footer; "Clear check history" with confirmation; developer tools as
+the last row ("Demo build"). EN + DE.
+
+**Main session wiring (`HoldOnApp.swift`, outside DesignKit), replaces the "Developer" wrench button:**
+
+```swift
+@State private var showSettings = false
+// toolbar: standard gear, icon only, VoiceOver label "Settings"
+.toolbar { Button("Settings", systemImage: "gearshape") { showSettings = true } }
+.sheet(isPresented: $showSettings, onDismiss: reload) {
+    NavigationStack {
+        DKSettingsView(state: onboarding, actions: DKSettingsActions(
+            requestNotifications: { Task { _ = await Notifier.requestAuthorization(); await refreshPermissions() } },
+            openNotificationSettings: { openSettings() },
+            requestContacts: { Task { _ = await ContactsProbe.requestAccess(); await refreshPermissions() } },
+            addShortcut: { /* open the shared shortcut link */ },
+            openSettings: { openSettings() },
+            clearHistory: { Task { try? await CheckMessageIntent.history.clearAll(); ResultsStore.clear(); reload() } })
+        ) { ContentView() }   // developer tools row; drop the closure to hide it
+    }
+    .task { await refreshPermissions() }
+}
+```
+
+| | | | |
+|---|---|---|---|
+| ![](screenshots/round2/r2b-toolbar.png) | ![](screenshots/round2/r2b-settings.png) | ![](screenshots/round2/r2b-settings-de-dark.png) | ![](screenshots/round2/r2b-entrance-end.png) |
+| Gear in the toolbar | Settings | Settings, DE dark | Detail after the entrance (end state) |
+
+Settings rows are honest about what the app can know: Notifications, Time Sensitive and Contacts show their real state
+and open where they are fixed; Shortcut shows "Added" only from `shortcutAdded`; Automation and Screen Unknown Senders
+can't be read by the app, so they show where to set them (no green status, no fake deep link).
+
+Review (2 agents) of this round found 4 should-fix + 3 nits, all fixed: reasons now start hidden from the first frame
+(no flash-then-fade), timeline marks can't stay undrawn (visibility tracked + checked after the entrance), no wiggle
+under Reduce Motion, Settings no longer sends Screen Unknown Senders to the wrong page or calls the automation "Added",
+German label is Apple's full name, rows stack at accessibility sizes (LabeledContent).
+
+`DKConversationDetailView` now has an explicit `init(detail:onCall:)` with the same signature as before (no call-site change).
+
 ## Next design session
 
 Rules: no mocked phone UI in any README or pitch visual (real screenshots from the final build only); copy word for word
