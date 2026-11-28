@@ -1,10 +1,11 @@
 # STATE (Hold On, Big Berlin Hack)
-Updated: 2026-11-28 ~14:45. Solo. ~45 min behind plan.
+Updated: 2026-11-28 ~15:05. Solo. Quân away until ~16:00 with a pre-approved list (train 0.6B if criteria hold, then 1.7B challenger, M5, A3 Mac-only, link test, README).
 
 ## Now
-- ML: full generation done (JOB_SUCCESS 14:39), downloaded to data/private/full-1. Suspicious-only run (600, suspicious.yaml on seed dataset v4) dry-run $0.78; WAITING for Quân's OK. Bank-with-link is 9%, so no no-link phishing top-up needed. Then M4 cleanup (KA§5) + training.
-- App: A2 gate PASSED (14:41). Next: A3 (pre-filter, per-sender history, signal extractor, alert policy B + safety rule; unit tests with fixed labels). WhatsApp automation later (same steps, App = WhatsApp).
+- ML: M4 training Qwen3-0.6B RUNNING (submitted 15:00, pre-approved, dry-run $0.08) on cleaned dataset v1 (2364 rows). Next: on success train Qwen3-1.7B on the SAME dataset (pre-approved <= $1), then M5 (merge, Q8_0, parity, replay local_test, 4-model table).
+- App: A3 done on the Mac (HoldOnCore tests green, link rules frozen, link test scored rule-alone). No device installs while Quân is away.
 - gemini-4-carbon baseline running in the background.
+- At the end: REPORT_AWAY.md in ~/Downloads + this file.
 
 ## Gates passed
 - S0a: .gitignore commit 488482e (only .gitignore); CLAUDE.md and .local/ untracked (git check-ignore proof); cache quick check K§0 pass (venv imports, llama-server /health); distil auth ok (`distil whoami`).
@@ -14,6 +15,9 @@ Updated: 2026-11-28 ~14:45. Solo. ~45 min behind plan.
 - Baselines: prompt parity 324/324 (ml/prompt.py chat_prompt vs llama-server /apply-template); stock Qwen3-0.6B and gemini-3.1-pro-preview each run ONCE over local_test v2, 0 Gemini errors.
 - M3 (main part): full generation JOB_SUCCESS 14:39.
 - A2 PASSED 14:41 (Quân screenshot): locked phone showed the Time Sensitive "DEBUG: normal · 1.40 s" notification next to the incoming SMS; sender variable arrived ("HoldOn"). Chain: Vonage SMS (alphanumeric sender "HoldOn", text only) -> Shortcuts notification automation -> CheckMessageIntent ran in the background: start + done logged, body length matched exactly (one text variable, no duplication), label normal, total 1405 ms.
+- M3: full + suspicious-only generation done (JOB_SUCCESS 14:39 / ~14:58).
+- M4 cleanup: cleaned-1 = 63 seeds + 2301 rows; labels imp 471 / phish 469 / money_bait 309 / suspicious 360 / normal 755 (19.9/19.8/13.1/15.2/31.9%); threads 41.2%; 0 exact and 0 near-dup (max Jaccard 0.587) vs local_test; no train row equals a test row. Training criteria (labels >= 8%, threads >= 30%, 0 overlap, price <= $1) all held -> training submitted.
+- A3 (Mac): 31 HoldOnCore tests green (pre-filter, history, policy B + safety rule incl. demo scenarios 1-4 with fixed labels, signals on KA§4b examples, prompt parity 10 edge cases); Swift/Python signal parity 3642/3642.
 - M2: smoke-1 JOB_SUCCESS 13:24; gate failed 3 checks (see Numbers); Quân read 5 thread rows; smoke-2 skipped by decision.
 
 ## Running jobs
@@ -46,6 +50,10 @@ Updated: 2026-11-28 ~14:45. Solo. ~45 min behind plan.
 
 - Vonage: VONAGE_FROM_NUMBER left empty; scripts/vonage_sms.py sends from alphanumeric sender "HoldOn" (no number rented). Refuses links (carrier filters). For unknown-NUMBER scenarios a rented virtual number is still needed.
 
+- Family-role senders (Quân's rule): 18 impersonation rows had a bare family-role sender (Mama/Mum/Oma/...); 6 that claim a new or friend's number (contradicts a saved contact) got unique fictional unknown numbers; 12 kept (<= 15, hacked-account/code-relay cases). 4 of the kept (Oma/Grandma relaying a "bank" caller's code) are arguably mislabelled (victim, not impersonator): Quân to decide, not relabelled.
+- Link rules: KA§4b table transcribed into Packages/HoldOnCore/Sources/HoldOnCore/Resources/risky_link_rules.json AFTER the fresh unseen-link test was saved (blind build, sha256 recorded in its README). Scored once, rule alone; not tuned.
+- A3 structure: pure logic in the local Swift package Packages/HoldOnCore (no llama/UIKit/network) so `swift test` runs on the Mac (no simulator slice for llama). Brand sender IDs count as unknown for the safety rule (no contacts access; IDs can be spoofed). Hallo Mama loud alert quotes the first message whose level rose above none (spec demo text says "quotes the opener": true when the opener is labelled suspicious).
+
 ## Numbers measured (counts)
 - local_test 324 rows: 180 real normals (120 tricky, 60 everyday; 60 with unknown senders); 37 real scams (phishing 7, money_bait 25, suspicious 5); 107 handwritten (21 impersonation, 23 benign-thread rows, 19 hard negatives, 8 genuine-then-spoofed rows, suspicious and scam singles). Labels: normal 226, money_bait 31, suspicious 25, phishing 21, impersonation 21. Sender kinds: unknown 159, contact 146, brand 19.
 - train (seeds) 63: imp 11, phish 9, money_bait 10, suspicious 15, normal 18; 11 rows with history. distil_eval 26.
@@ -61,9 +69,12 @@ Updated: 2026-11-28 ~14:45. Solo. ~45 min behind plan.
 - full-1 top 10 senders: Sparkasse 137, Mama 103, DHL 77, Rachel 62, Dad 62, Lena 55, a UK fictional number 47, ~Evri Delivery 34, another UK fictional number 32, Papa 32 (teacher copies names and numbers: sender shuffle in cleanup, KA§5 step 6).
 - A2 on the phone: intent total 1405 ms (load 770, prompt 569 for 288 tokens), peak footprint 211 MB.
 - Vonage: 1 SMS, EUR 0.10; credit left ~21.90.
-- Spend so far: distil smoke $0.17, full run $3.88 (dry-run), suspicious-only $0.78 pending OK; Gemini baseline ~$0.63 (estimate). distil balance ~$199.
+- Fresh unseen-link test (178 rows), link rule alone: controls 0 of 20 escalated; de 48 of 50 escalated (1 no link detected); intl Unit42 2026-02 smishing 10 of 12; intl Unit42 2025 smishing 49 of 51; intl UK brands 6 of 8; intl Unit42 2026-07 DMV (SMS not stated) 21 of 37 (8 bare hosts on TLDs the matcher does not know: no link detected). Report per region; never tune on it.
+- Spend so far: distil smoke $0.17, full run $3.88, suspicious-only $0.78, training 0.6B $0.08 (dry-run prices); Gemini baseline ~$0.63 (estimate). distil balance ~$199.
 
 ## Open problems
+- Link matcher misses bare hosts on TLDs outside its list (8 of 37 DMV rows). A fix needs a NEW fresh link set to score on (KB§3b step 6).
+- 238 cleaned rows: sender name randomised but the text still uses the old name (spec: replace inside text only for phones/emails).
 - A2 gate was run with an SMS (Vonage), not an iMessage; same Messages notification trigger. Re-check with an iMessage during A3 testing.
 - App icon is still the blank placeholder (A4).
 - Mishra texts contain U+FFFD and &lt;#&gt; artefacts (kept verbatim).
