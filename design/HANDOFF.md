@@ -115,6 +115,44 @@ Before (Phase 2) → after (Phase 3), iPhone 13, iOS 27.2:
 
 More Phase 3 shots in `screenshots/phase3/` (DHL DE, not judged dark, results at AX size, welcome at AX size, DE notifications).
 
+## Handoff 3 (round 2, Sat/Sun night): polish for the video screens
+
+Branch `design` (fast-forwarded to main 43afa83 first, so it merges cleanly). **No API break, no notification copy
+change**: `DKCopy.swift` is untouched (title, subtitle, body, action lines are exactly what tonight's real-message
+checks used). Only 3 files in `HoldOn/DesignKit/` changed. Integration: pull `design`, build. Nothing to wire.
+
+| File | Change |
+|---|---|
+| `DKConversationDetailView.swift` | Timeline shows the escalation: each bubble is tinted by its level (quiet amber, loud red, none plain), the connector line fades from one message's level colour to the next, level icons sit in tinted discs (28 pt, scales). "It started here" outline and "New" tag unchanged. Call button: white disc with green phone (stronger affordance). |
+| `DKResultsListView.swift` | Loud rows get a solid red disc with a white glyph (fixed #B3001B in both modes so the glyph keeps ≥ 4.5:1 in dark); other states stay tinted. Trailing chevron (HIG: row opens the conversation). |
+| `DKOnboardingView.swift` | Automation steps load the real screenshots automatically: `shortcut-<step>.png` (bundle) when no asset name is passed; else the labelled placeholder as before. Shown up to 420 pt high with a hairline border. |
+
+`DKTimelineRow` got one new parameter `nextStatus: DKStatus? = nil` (defaulted, so other callers still compile).
+
+**Shortcuts screenshots:** not in `design/pitch/assets/` at handoff time (only `detail-loud-en.png`, `icon.png`).
+To ship them: copy `shortcut-1.png` … `shortcut-5.png` into `HoldOn/DesignKit/Shots/` (synchronized folder, bundled
+automatically); step N shows `shortcut-N.png`. No code change needed.
+
+**App icon:** verified in a device build: `Assets.car` holds AppIcon light, dark and tinted (1024), Info.plist has
+`CFBundleIconName = AppIcon`. The blank grid on notifications is the iOS icon cache: delete the app and reinstall
+(or restart) to refresh.
+
+**Notification strings:** none need to change. Kept as is.
+
+Not changed on purpose: welcome page (already matches the video), hero, architecture, numbers slide (Sunday 08:30).
+
+Screenshots (iPhone 13 simulator, iOS 27.2, DesignKit mock data, harness app in scratch; not the shipped build):
+
+| Before | After | |
+|---|---|---|
+| ![](screenshots/round2/before-detail.png) | ![](screenshots/round2/after-detail.png) | Detail, first screen |
+| | ![](screenshots/round2/after-timeline.png) | Timeline of the 3 messages: quiet, quiet, loud |
+| | ![](screenshots/round2/after-detail-dark.png) | Detail, dark |
+| ![](screenshots/round2/before-results.png) | ![](screenshots/round2/after-results.png) | Results list |
+| | ![](screenshots/round2/after-results-dark.png) | Results, dark |
+| ![](screenshots/round2/before-welcome.png) | (unchanged) | Welcome |
+| | ![](screenshots/round2/after-automation.png) | Automation steps (placeholders until shortcut-N.png lands) |
+
 ## Next design session
 
 Rules: no mocked phone UI in any README or pitch visual (real screenshots from the final build only); copy word for word

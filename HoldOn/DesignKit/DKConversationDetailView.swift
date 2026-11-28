@@ -107,8 +107,9 @@ struct DKConversationDetailView: View {
                     if !typeSize.isAccessibilitySize {
                         Image(systemName: "phone.fill")
                             .font(.title3.weight(.semibold))
+                            .foregroundStyle(T.Palette.action)
                             .padding(T.Space.s + 2)
-                            .background(.white.opacity(0.18), in: .circle)
+                            .background(.white, in: .circle)
                             .accessibilityHidden(true)
                     }
                     VStack(alignment: .leading, spacing: 2) {
@@ -155,7 +156,9 @@ struct DKConversationDetailView: View {
                 .accessibilityAddTraits(.isHeader)
                 .padding(.bottom, T.Space.m)
             ForEach(Array(detail.messages.enumerated()), id: \.element.id) { i, m in
-                DKTimelineRow(message: m, isLast: i == detail.messages.count - 1, copy: copy, lang: lang)
+                let isLast = i == detail.messages.count - 1
+                DKTimelineRow(message: m, isLast: isLast, copy: copy, lang: lang,
+                              nextStatus: isLast ? nil : detail.messages[i + 1].status)
             }
         }
     }
@@ -166,17 +169,30 @@ struct DKTimelineRow: View {
     var isLast: Bool
     var copy: DKCopy
     var lang: DKLanguage
-    @ScaledMetric(relativeTo: .body) private var iconSide: CGFloat = 24
+    /// Level of the next message: the connector fades from this level's colour to the next one, so escalation reads at a glance.
+    var nextStatus: DKStatus? = nil
+    @ScaledMetric(relativeTo: .body) private var iconSide: CGFloat = 28
     private typealias T = DKTokens
+
+    private var level: DKLevel { message.status.normalised.level }
+
+    private func connector(_ s: DKStatus) -> Color {
+        s.normalised.level == .none ? Color(.separator) : DKTheme.color(s).opacity(0.55)
+    }
 
     var body: some View {
         let tint = DKTheme.color(message.status)
         HStack(alignment: .top, spacing: T.Space.m) {
             VStack(spacing: T.Space.xs) {
                 Image(systemName: DKTheme.symbol(message.status))
-                    .font(.body.weight(.semibold)).foregroundStyle(tint)
+                    .font(.subheadline.weight(.bold)).foregroundStyle(tint)
                     .frame(width: iconSide, height: iconSide)
-                if !isLast { Capsule().fill(Color(.separator)).frame(width: 2).frame(maxHeight: .infinity) }
+                    .background(Circle().fill(T.Palette.surface).overlay(Circle().fill(tint.opacity(level == .none ? 0.10 : 0.16))))
+                if let nextStatus {
+                    Capsule()
+                        .fill(LinearGradient(colors: [connector(message.status), connector(nextStatus)], startPoint: .top, endPoint: .bottom))
+                        .frame(width: 3).frame(maxHeight: .infinity)
+                }
             }
             .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: T.Space.s) {
@@ -190,7 +206,12 @@ struct DKTimelineRow: View {
                     .font(T.Typeface.body)
                     .padding(T.Space.m)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(T.Palette.surface, in: .rect(cornerRadius: T.Radius.bubble, style: .continuous))
+                    .background {
+                        // Bubble tinted by its level: quiet → quiet → loud reads as a colour ramp down the timeline.
+                        RoundedRectangle(cornerRadius: T.Radius.bubble, style: .continuous).fill(T.Palette.surface)
+                            .overlay(RoundedRectangle(cornerRadius: T.Radius.bubble, style: .continuous)
+                                .fill(tint.opacity(level == .none ? 0 : T.cardTint)))
+                    }
                     .overlay {
                         if message.isTurningPoint {
                             RoundedRectangle(cornerRadius: T.Radius.bubble, style: .continuous).strokeBorder(tint, lineWidth: 2)

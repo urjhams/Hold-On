@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 /// Actions the app wires up. DesignKit itself never calls system APIs except for opening URLs it is handed.
 struct DKOnboardingActions {
@@ -262,10 +263,14 @@ struct DKOnboardingView: View {
         }
     }
 
+    /// A passed asset name wins; otherwise a bundled `shortcut-<step>.png` (drop it into DesignKit/Shots/: the synchronized
+    /// folder bundles it, no code change), else the labelled placeholder. The real screenshots are not in the repo yet.
     @ViewBuilder private func shot(_ name: String?, step: Int) -> some View {
-        if let name {
-            Image(name).resizable().scaledToFit().frame(maxHeight: 260)
+        if let image = UIImage(named: name ?? "shortcut-\(step)") {
+            Image(uiImage: image).resizable().scaledToFit().frame(maxHeight: 420)
                 .clipShape(.rect(cornerRadius: 12))
+                .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Color(.separator), lineWidth: 1))
+                .frame(maxWidth: .infinity)
                 .accessibilityHidden(true)
         } else {
             RoundedRectangle(cornerRadius: 12).strokeBorder(style: StrokeStyle(lineWidth: 1, dash: [5]))

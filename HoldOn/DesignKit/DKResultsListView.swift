@@ -44,10 +44,12 @@ struct DKResultRowView: View {
         let header = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2))
                                                   : AnyLayout(HStackLayout(alignment: .firstTextBaseline))
         HStack(alignment: .top, spacing: T.Space.m) {
+            let loud = row.status.normalised.level == .loud
             Image(systemName: DKTheme.symbol(row.status))
-                .font(.body.weight(.semibold)).foregroundStyle(tint)
+                .font(.body.weight(.semibold)).foregroundStyle(loud ? Color.white : tint)
                 .frame(width: min(badge, 40), height: min(badge, 40))   // capped: the text column needs the width at AX sizes
-                .background(Circle().fill(tint.opacity(row.status.normalised.level == .none ? 0.10 : 0.14)))
+                // Loud rows get a solid disc so warnings stand out in a long list; the rest stay tinted.
+                .background(Circle().fill(loud ? Color.dk(light: 0xB3001B, dark: 0xB3001B) : tint.opacity(row.status.normalised.level == .none ? 0.10 : 0.14)))
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: T.Space.xs) {
                 header {
@@ -62,6 +64,9 @@ struct DKResultRowView: View {
                 Text(row.isGroup ? "\(copy.appName(row.app)) · \(copy.groupChat)" : copy.appName(row.app))
                     .font(.caption).foregroundStyle(DKTheme.neutral)
             }
+            // Disclosure chevron (HIG): the row opens the conversation.
+            Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
+                .frame(maxHeight: .infinity).accessibilityHidden(true)
         }
         .padding(.vertical, T.Space.s)
         .contentShape(.rect)
