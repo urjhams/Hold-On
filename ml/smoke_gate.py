@@ -100,6 +100,10 @@ def main():
         "scam_rows_with_link": f"{sum(bool(links(r['body'])) for r in out if r['label'] != 'normal' and r['label'] != 'suspicious')}/{sum(r['label'] in ('impersonation','phishing','money_bait') for r in out)}",
         "near_dup_pairs_generated": dup, "near_dup_vs_local_test": lt_dup,
         "repeated_senders": [s for s, c in senders.most_common(5) if c > 1],
+        "top10_senders": senders.most_common(10),
+        "bank_rows_by_label": {l: rate([r for r in out if r["label"] == l and BANK.search(r["body"]) and not PARCEL.search(r["body"])]) for l in LABELS},
+        "german_pct": round(100 * sum(bool(DE.search(r["body"])) for r in out) / max(1, n), 1),
+        "thread_pct": round(100 * sum(bool(r["history"]) for r in out) / max(1, n), 1),
         "gate": gate, "GATE_PASS": all(gate.values()),
     }
     print(json.dumps(report, ensure_ascii=False, indent=1))
