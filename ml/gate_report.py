@@ -49,6 +49,7 @@ def measures(rows, L):
          "real normals loud": (ld(rn), len(rn))}
     if scams:
         m["loud scams (real + written)"] = (ld(scams), len(scams))
+        m["scams flagged at all (real + written)"] = (fl(scams), len(scams))
         m["escalation threads final step loud"] = (sum(L[t[-1]["id"]][0] == "loud" for t in esc), len(esc))
         m["harmless threads never flagged"] = (sum(all(L[r["id"]][0] == "none" for r in t) for t in harm), len(harm))
     m["rows untrusted"] = (sum(not L[r["id"]][1] for r in rows), len(rows))
@@ -65,7 +66,8 @@ def main():
     for key, (test, pf, gi) in SETS.items():
         rows = load(ROOT / test)
         P = {x["id"]: x["pred"] for x in load(RES / pf)}
-        before = run(rows, P, gates[gi], min_share, gate=False, candidate=False)
+        # --candidate: baseline = the shipping policy WITH the gate; compare adding the candidate rule on top.
+        before = run(rows, P, gates[gi], min_share, gate=candidate, candidate=False)
         after = run(rows, P, gates[gi], min_share, gate=True, candidate=candidate)
         mb, ma = measures(rows, before), measures(rows, after)
         lines.append(f"## {key} (v1)")

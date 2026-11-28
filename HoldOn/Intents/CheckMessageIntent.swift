@@ -27,8 +27,8 @@ struct CheckMessageIntent: AppIntent {
         return sender
     }
 
-    /// Section 6d candidate rule (SAFE variant). Off until its pre-registered replay check passes.
-    static let contactNeedsSignal = false
+    /// Section 6d candidate rule (SAFE variant). Passed its pre-registered replay check (ml/results/candidate-6d.md).
+    static let contactNeedsSignal = true
 
     static let history = HistoryStore(url: FileProtection.appSupport.appendingPathComponent("history.json"))
     /// v1 stopgap: the iOS 27 trigger passes "No Name" for an unknown number, but model v1 was trained on numbers.
