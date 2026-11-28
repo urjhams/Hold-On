@@ -1,14 +1,21 @@
 """CLAUDE.md §8 counts with the FULL app policy (policy B + safety rule via ml/signals.py, same rules as the app) for several
 result files on local_test. Real old UK spam and written modern scams are always separate rows. Counts only.
-Usage: python ml/policy_report.py name=path ... > out.md"""
+Usage: python ml/policy_report.py [--test data/private/<other test>.jsonl] name=path ... > out.md
+--test: score another test file with the same row fields (fresh_check_v3, the "No Name" sender variants); default local_test."""
 import json, sys
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent))
 import signals
 
 ROOT = Path(__file__).resolve().parent.parent
-rows = [json.loads(l) for l in open(ROOT / "data/private/local_test.jsonl")]
-models = [(a.split("=", 1)[0], a.split("=", 1)[1]) for a in sys.argv[1:]]
+args = sys.argv[1:]
+TEST = ROOT / "data/private/local_test.jsonl"
+if "--test" in args:
+    k = args.index("--test")
+    TEST = ROOT / args[k + 1]
+    args = args[:k] + args[k + 2:]
+rows = [json.loads(l) for l in open(TEST)]
+models = [(a.split("=", 1)[0], a.split("=", 1)[1]) for a in args]
 SCAM = {"impersonation", "phishing", "money_bait"}
 
 

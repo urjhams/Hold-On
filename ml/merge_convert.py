@@ -7,6 +7,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 CACHE = Path.home() / "Downloads/bbh-cache"
 slm, base, name = sys.argv[1], Path(sys.argv[2]).expanduser(), sys.argv[3]
+q8_only = "--q8-only" in sys.argv  # challengers: Q8_0 only
 out = ROOT / "out" / name
 out.mkdir(parents=True, exist_ok=True)
 (ROOT / "models").mkdir(exist_ok=True)
@@ -52,7 +53,7 @@ q4 = ROOT / "models" / f"{name}-Q4_K_M.gguf"
 quant = CACHE / "llama.cpp-bin-b12728-macos-arm64/llama-quantize"
 if not q8.exists():
     run(quant, f16, q8, "Q8_0")
-if not q4.exists():
+if not q4.exists() and not q8_only:
     run(quant, f16, q4, "Q4_K_M")
 mc = next(ext.rglob("model_client.py"), None)
-print(json.dumps({"q8": str(q8), "q8_mb": round(q8.stat().st_size / 1e6), "q4": str(q4), "model_client": str(mc) if mc else None}))
+print(json.dumps({"q8": str(q8), "q8_mb": round(q8.stat().st_size / 1e6), "q4": str(q4) if q4.exists() else None, "model_client": str(mc) if mc else None}))

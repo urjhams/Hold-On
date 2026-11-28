@@ -4,7 +4,7 @@ Updated: 2026-11-28 ~16:45. Solo.
 ## Now
 - URGENT finding handled: the iOS 27 notification trigger passes the literal "No Name" as Sender for an unknown number (proven from the run-log hash of the UK test SMS). Fixed: placeholders count as UNKNOWN (safety rule + strong signal fire); v1 stopgap model sender "+44 7700 900000" for placeholders; shared "No Name" thread: loud always posts, 60-minute history; Reset history button. All installed on the phone.
 - WAITING for Quân: (1) Shortcuts test whether the Sender variable carries a phone number (steps in the chat); (2) one real end-to-end message from an unknown sender, phone locked (the earlier iMessage never reached the intent: no run logged).
-- ML background: data v2 relaunched with "No Name" train-serve consistency (70% of Messages unknown-phone senders -> "No Name"; scored on both sender forms). 1.7B challenger training running; §7 decision when done.
+- ML: 1.7B challenger decided (keep 0.6B). Data v2: generation of ~600 unknown-sender normals submitted by the main thread (16:55, $0.78, Quân's pre-approval; the subagent's submit was blocked by the permission check). Next: cleanup_v2 with the new rows -> upload -> train 0.6B v2 (pre-approved <= $1) -> M5 -> ml/v2_decision.py.
 
 ## Gates passed
 - S0a: .gitignore commit 488482e (only .gitignore); CLAUDE.md and .local/ untracked (git check-ignore proof); cache quick check K§0 pass (venv imports, llama-server /health); distil auth ok (`distil whoami`).
@@ -15,6 +15,7 @@ Updated: 2026-11-28 ~16:45. Solo.
 - M3 (main part): full generation JOB_SUCCESS 14:39.
 - A2 PASSED 14:41 (Quân screenshot): locked phone showed the Time Sensitive "DEBUG: normal · 1.40 s" notification next to the incoming SMS; sender variable arrived ("HoldOn"). Chain: Vonage SMS (alphanumeric sender "HoldOn", text only) -> Shortcuts notification automation -> CheckMessageIntent ran in the background: start + done logged, body length matched exactly (one text variable, no duplication), label normal, total 1405 ms.
 - I1 (16:12): trained Qwen3-0.6B v1 Q8_0 bundled (scam-qwen3-0.6b-Q8_0.gguf); on-device prompt parity 17/17 and label parity 17/17 vs the Mac replay of the same GGUF (incl. 3 over-long prompts refused on both); demo scenarios 1-4 through the real intent pipeline 7/7 steps as expected: 1 opener QUIET -> small talk no new alert -> money LOUD quoting the opener; 2 boss gift card LOUD; 3 genuine DHL none -> spoofed DHL (model: normal) LOUD via the safety rule; 4 friend none. ~0.42-0.55 s per check in the app.
+- M6 challenger: Qwen3-1.7B trained (pre-approved, $0.19), parity 324/324; §7 rule FAILED (real normals flagged 52 vs 48, loud scams 72 vs 72, 327 vs 136 ms Mac) -> keep Qwen3-0.6B (ml/results/challenger-1.7b-decision.md).
 - M4: Qwen3-0.6B trained (JOB_SUCCESS ~15:58); distil eval base 8/26 -> tuned 24/26.
 - M5 (0.6B): merged, Q8_0 + Q4_K_M, model_client system prompt == task_description, prompt parity 324/324, local_test replayed once per quantization; link test full chain scored once.
 - M3: full + suspicious-only generation done (JOB_SUCCESS 14:39 / ~14:58).
@@ -60,6 +61,8 @@ Updated: 2026-11-28 ~16:45. Solo.
 
 - "No Name" stopgap for v1 (replayed all 159 unknown-sender rows of local_test v2, full policy): original numbers: real normals flagged/loud 34/2 of 60, scams loud 65 of 66, suspicious flagged 25 of 25; literal "No Name": 18/2, 63 of 66, 21 of 25; fixed "+44 7700 900000": 29/2, 65 of 66, 24 of 25 (same label as the original on 149 of 159). Picked the fixed placeholder for v1 (scam recall equal to real numbers). v2 trains on "No Name" and will drop the stopgap if it passes.
 - Shared "No Name" sender rules (Quân): loud results always post (no rise rule), quiet keeps the rise rule; the shared history keeps 60 minutes (identified senders 7 days). README "Known limits" states the cost.
+
+- Data v2 work so far (subagent): 4 Oma/Grandma code-relay rows relabelled impersonation -> phishing; hard-negative classifier ml/normal_class.py (436 hard negatives, 301 everyday in v1); "No Name" shuffle on Messages unknown-phone rows (train 391 of 559 + seeds 19 of 27 -> "No Name"); test variants local_test_v2_nn (139 rows changed) and fresh_check_v3_nn (34 changed); scripts ml/cleanup_v2.py, ml/sender_forms.py, ml/v2_decision.py.
 
 ## Numbers measured (counts)
 - local_test 324 rows: 180 real normals (120 tricky, 60 everyday; 60 with unknown senders); 37 real scams (phishing 7, money_bait 25, suspicious 5); 107 handwritten (21 impersonation, 23 benign-thread rows, 19 hard negatives, 8 genuine-then-spoofed rows, suspicious and scam singles). Labels: normal 226, money_bait 31, suspicious 25, phishing 21, impersonation 21. Sender kinds: unknown 159, contact 146, brand 19.
