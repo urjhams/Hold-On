@@ -38,6 +38,7 @@ leads anywhere real, and nobody taps a link during the demo.
 | 5 | Demo iPhone: Wi-Fi OFF, mobile data OFF (cellular voice/SMS stays on). Sender phone: **SMS** | "Hallo Mama, das ist meine neue Nummer" | the check runs and the QUIET note appears with no network |
 | 6 | after 1-5: Settings > Privacy & Security > App Privacy Report > Hold On | – | no network activity / no domains contacted by Hold On |
 | 7 | WhatsApp group (Reset history first) | a) any member: "Wer bringt morgen Getränke mit?" | NO alert (group detected, no model) |
+| | (tonight only the saved-contact half was run on the phone; the LOUD unknown-member half is covered by unit tests, GroupTests) |  | |
 | | same group, a member NOT saved on the demo iPhone (shows as number or "~Name") | b) "Gratis Gutschein für alle: wa.me/4915100000000" | LOUD "A risky link in this group?" alert by the link rule. From a SAVED contact the same text gives only a QUIET note |
 
 Notes:

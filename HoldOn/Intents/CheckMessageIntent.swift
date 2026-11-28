@@ -45,7 +45,7 @@ struct CheckMessageIntent: AppIntent {
                       // Shapes only (letters -> a/A, digits -> 9, punctuation kept): shows the trigger's format, never its content.
                       "title_shape": Self.shape(title), "subtitle_shape": Self.shape(subtitle), "sender_shape": Self.shape(sender),
                       "body_head_shape": Self.shape(String(body.prefix(24)))])
-        RunLog.write(ContactsProbe.probe())   // section 6c probe ONLY (no contact data logged)
+        // Contacts probe removed from the background check (proven 19:11); contacts are read only after a self-identification.
         let group = GroupDetection.groupName(app: app, title: title, subtitle: subtitle, sender: sender)
         return .result(value: await Self.check(app: app, sender: derived.sender, body: body, group: group))
     }
