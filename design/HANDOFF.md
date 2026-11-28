@@ -18,7 +18,10 @@ compiles against main's current `HoldOnCore` (checked at main 8366c14 + working 
 | `HoldOn/DesignKit/DKMockData.swift` | Section 9 scenarios as mock data (fictional UK drama-range numbers). |
 | `HoldOn/DesignKit/Adapter/DKMap.swift` | **HoldOnCore → DesignKit mapping** (imports HoldOnCore). Use this instead of writing your own. |
 | `HoldOn/DesignKit/Checks/DKCopyChecks.swift` | `#if DEBUG` assert checks: never "safe", no "DHL: DHL:", action on line 2, ≤ 80 chars per line, no notification for "nothing found". Call `DKCopyChecks.run()` from a test. |
-| `design/AppIcon/AppIcon-1024.png` | 1024 px, no alpha. Phase 3 replaces it with the polished set. |
+| `HoldOn/DesignKit/DKTokens.swift` | Phase 3 token set: colours, type scale, spacing, radius. |
+| `design/AppIcon/AppIcon.appiconset/` | **Drop-in replacement** for `HoldOn/Assets.xcassets/AppIcon.appiconset`: 1024 px light, dark and tinted + Contents.json. |
+| `design/AppIcon/sizes/` | The same three icons at 180/120/87/80/60/58/40 px (for docs, slides, README). |
+| `design/phase3-options.html` | The options canvas (6 icons, 4 styles) with Mobbin links. |
 | `design/screenshots/*.png` | iPhone 13 simulator (iOS 27.2) screenshots of every screen. |
 | `design/DESIGN.md` | Decisions and why. |
 
@@ -69,7 +72,8 @@ Wiring notes:
 4. **Language:** the default follows the phone (`DKLanguage.current`). Override with `.environment(\.dkLanguage, .de)`.
 5. **Notification button:** `Content.button` ("Call Lena") is optional. Register a `UNNotificationCategory` only if the
    background contact read is proven.
-6. **App icon:** drop `design/AppIcon/AppIcon-1024.png` into `Assets.xcassets/AppIcon.appiconset` (single-size 1024).
+6. **App icon:** replace the contents of `HoldOn/Assets.xcassets/AppIcon.appiconset/` with `design/AppIcon/AppIcon.appiconset/*`
+   (3 PNGs + Contents.json). Nothing else to do.
 7. **To verify on the phone before freezing copy:** the exact iOS 27 names for "Screen Unknown Senders" (DE: „Unbekannte
    Absender:innen überprüfen“) and the Shortcuts trigger "Notification" / „Mitteilung“ (WS0). Onboarding automation
    steps show labelled placeholders: pass real screenshots via `automationShots:`.
@@ -88,5 +92,25 @@ Wiring notes:
 | Welcome | Warnings (DE) | Contacts (optional) |
 | ![](screenshots/onboarding-4-automation.png) | ![](screenshots/onboarding-5-unknown-senders-dark.png) | ![](screenshots/onboarding-6-done.png) |
 | Automation steps | Unknown senders trade-off | Honest "Almost done" |
-| ![](screenshots/notifications-en.png) | ![](screenshots/notifications-de.png) | ![](AppIcon/AppIcon-1024.png) |
+| ![](screenshots/notifications-en.png) | ![](screenshots/notifications-de.png) | ![](AppIcon/AppIcon.appiconset/AppIcon-1024.png) |
 | Notification copy EN | Notification copy DE | App icon |
+
+## Handoff 2 (Phase 3, visual polish)
+
+Applies on top of handoff 1. **No API change:** same types, same view initialisers, same `DKMap`. New: `DKTokens`
+and `DKAppGlyph(variant:)` (`variant: nil` follows the colour scheme). Integration: (1) pull, (2) swap the icon set (point 6).
+
+Before (Phase 2) → after (Phase 3), iPhone 13, iOS 27.2:
+
+| Before | After | |
+|---|---|---|
+| ![](screenshots/detail-loud-en.png) | ![](screenshots/phase3/detail-loud-en.png) | Detail, loud |
+| ![](screenshots/detail-loud-de-dark.png) | ![](screenshots/phase3/detail-loud-de-dark.png) | Detail, DE dark |
+| ![](screenshots/detail-loud-ax3.png) | ![](screenshots/phase3/detail-loud-ax3.png) | Detail, accessibility XXL |
+| ![](screenshots/detail-quiet.png) | ![](screenshots/phase3/detail-quiet.png) | Detail, quiet |
+| ![](screenshots/results-en.png) | ![](screenshots/phase3/results-en.png) | Results |
+| ![](screenshots/results-de-dark.png) | ![](screenshots/phase3/results-de-dark.png) | Results, DE dark |
+| ![](screenshots/onboarding-0-welcome.png) | ![](screenshots/phase3/welcome-en.png) | Welcome |
+| ![](screenshots/notifications-en.png) | ![](screenshots/phase3/welcome-de-dark.png) | (Welcome, DE dark: glyph follows dark mode) |
+
+More Phase 3 shots in `screenshots/phase3/` (DHL DE, not judged dark, results at AX size, welcome at AX size, DE notifications).

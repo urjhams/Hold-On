@@ -17,12 +17,12 @@ extension UIColor {
 }
 
 enum DKTheme {
-    static let loud = Color.dk(light: 0xC4001A, dark: 0xFF6B6B)     // warning red
-    static let quiet = Color.dk(light: 0xA14A00, dark: 0xFFB340)    // note amber
-    static let neutral = Color.dk(light: 0x545458, dark: 0xAEAEB2)  // honest grey states: readable, unlike .secondary
-    static let call = Color.dk(light: 0x1B7A3A, dark: 0x1B7A3A)     // call button fill, white label 5.4:1
-    static let cardRadius: CGFloat = 18
-    static let bubbleRadius: CGFloat = 14
+    static let loud = DKTokens.Palette.loud
+    static let quiet = DKTokens.Palette.quiet
+    static let neutral = DKTokens.Palette.neutral   // honest grey states: readable, unlike .secondary
+    static let call = DKTokens.Palette.action
+    static let cardRadius = DKTokens.Radius.card
+    static let bubbleRadius = DKTokens.Radius.bubble
 
     static func color(_ s: DKStatus) -> Color {
         switch s.normalised {
@@ -49,7 +49,7 @@ struct DKLevelBadge: View {
     var copy: DKCopy
     var body: some View {
         Label(copy.levelWord(status), systemImage: DKTheme.symbol(status))
-            .font(.subheadline.weight(.bold))
+            .font(DKTokens.Typeface.level)
             .foregroundStyle(DKTheme.color(status))
     }
 }
@@ -59,11 +59,11 @@ struct DKChip: View {
     var tint: Color
     var body: some View {
         Text(text)
-            .font(.subheadline.weight(.semibold))
+            .font(DKTokens.Typeface.chip)
             .foregroundStyle(tint)
             .padding(.horizontal, 10).padding(.vertical, 5)
             // Opaque base so the tint isn't stacked on the tinted card (keeps text >= 4.5:1).
-            .background { Capsule().fill(Color(.systemBackground)).overlay(Capsule().fill(tint.opacity(0.10))) }
+            .background { Capsule().fill(DKTokens.Palette.surface).overlay(Capsule().strokeBorder(tint.opacity(0.35), lineWidth: 1)) }
     }
 }
 

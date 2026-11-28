@@ -3,6 +3,7 @@ import SwiftUI
 /// Conversation detail (CLAUDE.md section 10). Order is fixed so a stressed user can read it in 3 seconds:
 /// 1. verdict (level word + question + one sentence + fact chips), 2. the ONE action, 3. the timeline with every
 /// message's level, the message where it started marked, and the signal spans highlighted.
+/// Style: tokens in DKTokens (direction S1): grouped grey screen, cards on surface, level colour only where it means something.
 struct DKConversationDetailView: View {
     var detail: DKConversationDetail
     /// Called with the SAVED phone number for `.callSavedContact`. Default: open a tel: URL (handled by the system).
@@ -12,10 +13,11 @@ struct DKConversationDetailView: View {
     @Environment(\.openURL) private var openURL
     @Environment(\.dynamicTypeSize) private var typeSize
     private var copy: DKCopy { DKCopy(lang) }
+    private typealias T = DKTokens
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
+            VStack(alignment: .leading, spacing: T.Space.l) {
                 if typeSize.isAccessibilitySize {
                     // Huge text: keep the one action on the first screen (headline, action, then the why).
                     verdictCard(compact: true)
@@ -25,13 +27,15 @@ struct DKConversationDetailView: View {
                     verdictCard(compact: false)
                     actionView
                 }
-                timeline
+                timeline.padding(.top, T.Space.s)
                 Label(copy.privacyFooter, systemImage: "lock.fill")
-                    .font(.footnote).foregroundStyle(.secondary)
-                    .frame(maxWidth: .infinity, alignment: .center).padding(.top, 4)
+                    .font(.footnote).foregroundStyle(T.Palette.neutral)
+                    .frame(maxWidth: .infinity, alignment: .center).padding(.vertical, T.Space.s)
             }
-            .padding()
+            .padding(.horizontal, T.Space.l)
+            .padding(.top, T.Space.s)
         }
+        .background(T.Palette.background)
         .navigationTitle(detail.sender ?? copy.unknownSender)
         .navigationSubtitle(detail.isGroup ? "\(copy.appName(detail.app)) · \(copy.groupChat)" : copy.appName(detail.app))
         .navigationBarTitleDisplayMode(.inline)
@@ -41,29 +45,41 @@ struct DKConversationDetailView: View {
 
     private func verdictCard(compact: Bool) -> some View {
         let tint = DKTheme.color(detail.status)
-        return VStack(alignment: .leading, spacing: 10) {
+        let level = detail.status.normalised.level
+        return VStack(alignment: .leading, spacing: T.Space.m) {
             DKLevelBadge(status: detail.status, copy: copy)
             Text(copy.headline(detail.status, detail.verdict))
-                .font(.title2.weight(.bold))
+                .font(T.Typeface.verdict)
+                .fixedSize(horizontal: false, vertical: true)
                 .accessibilityAddTraits(.isHeader)
             if !compact { why(tint) }
         }
-        .accessibilityElement(children: .contain)
-        .padding(16)
+        .padding(T.Space.l)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(tint.opacity(detail.status.level == .none ? 0.08 : 0.12), in: .rect(cornerRadius: DKTheme.cardRadius))
-        .overlay {
-            RoundedRectangle(cornerRadius: DKTheme.cardRadius)
-                .strokeBorder(tint.opacity(0.6), lineWidth: detail.status.level == .loud ? 2 : 1)
+        .background {
+            RoundedRectangle(cornerRadius: T.Radius.card, style: .continuous).fill(T.Palette.surface)
+                .overlay(RoundedRectangle(cornerRadius: T.Radius.card, style: .continuous)
+                    .fill(tint.opacity(level == .none ? 0 : T.cardTint)))
         }
+        .overlay(alignment: .leading) {
+            // Level edge: a solid bar for loud and quiet, so the level reads before any word.
+            if level > .none { Rectangle().fill(tint).frame(width: 6) }
+        }
+        .clipShape(.rect(cornerRadius: T.Radius.card, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: T.Radius.card, style: .continuous)
+                .strokeBorder(tint.opacity(level == .loud ? 0.55 : 0.25), lineWidth: level == .loud ? 1.5 : 1)
+        }
+        .accessibilityElement(children: .contain)
     }
 
     private func why(_ tint: Color) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: T.Space.m) {
             Text(copy.explanation(detail.status, detail.verdict))
-                .font(.subheadline)
+                .font(T.Typeface.support)
+                .fixedSize(horizontal: false, vertical: true)
             if !detail.facts.isEmpty {
-                DKFlowLayout {
+                DKFlowLayout(spacing: T.Space.s) {
                     ForEach(detail.facts, id: \.self) { DKChip(text: copy.fact($0), tint: tint) }
                 }
             }
@@ -73,9 +89,9 @@ struct DKConversationDetailView: View {
 
     private var whyCard: some View {
         why(DKTheme.color(detail.status))
-            .padding(16)
+            .padding(T.Space.l)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Color(.secondarySystemBackground), in: .rect(cornerRadius: DKTheme.cardRadius))
+            .background(T.Palette.surface, in: .rect(cornerRadius: T.Radius.card, style: .continuous))
     }
 
     // MARK: 2. The one action
@@ -86,33 +102,46 @@ struct DKConversationDetailView: View {
                 if let onCall { onCall(number) }
                 else if let url = URL(string: "tel:" + number.filter { $0.isNumber || $0 == "+" }) { openURL(url) }
             } label: {
-                VStack(spacing: 4) {
-                    Label(copy.actionTitle(detail.action) ?? "", systemImage: "phone.fill")
-                        .font(.headline)
-                    if let d = copy.actionDetail(detail.action) {
-                        Text(d).font(.footnote)
+                HStack(spacing: T.Space.m) {
+                    // Huge text: no disc (it would push the action off the first screen); the icon goes inline.
+                    if !typeSize.isAccessibilitySize {
+                        Image(systemName: "phone.fill")
+                            .font(.title3.weight(.semibold))
+                            .padding(T.Space.s + 2)
+                            .background(.white.opacity(0.18), in: .circle)
+                            .accessibilityHidden(true)
                     }
+                    VStack(alignment: .leading, spacing: 2) {
+                        if typeSize.isAccessibilitySize {
+                            Label(copy.actionTitle(detail.action) ?? "", systemImage: "phone.fill").font(T.Typeface.action)
+                        } else {
+                            Text(copy.actionTitle(detail.action) ?? "").font(T.Typeface.action)
+                        }
+                        if let d = copy.actionDetail(detail.action) { Text(d).font(.footnote) }
+                    }
+                    Spacer(minLength: 0)
                 }
-                .multilineTextAlignment(.center)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .multilineTextAlignment(.leading)
                 .foregroundStyle(.white)
-                .frame(maxWidth: .infinity, minHeight: 56)
-                .padding(.vertical, 10).padding(.horizontal, 12)
-                .background(DKTheme.call, in: .rect(cornerRadius: 16))
+                .padding(.vertical, T.Space.m + 2).padding(.horizontal, T.Space.l)
+                .frame(maxWidth: .infinity, minHeight: 64)
+                .background(T.Palette.action, in: .rect(cornerRadius: T.Radius.button, style: .continuous))
             }
             .buttonStyle(.plain)
             .accessibilityHint(copy.callHint(name))
         } else if let title = copy.actionTitle(detail.action) {
-            HStack(alignment: .top, spacing: 12) {
+            HStack(alignment: .top, spacing: T.Space.m) {
                 Image(systemName: "hand.raised.fill").font(.title2).foregroundStyle(DKTheme.color(detail.status))
                     .accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(title).font(.headline)
-                    if let d = copy.actionDetail(detail.action) { Text(d).font(.subheadline) }
+                VStack(alignment: .leading, spacing: T.Space.xs) {
+                    Text(title).font(T.Typeface.action)
+                    if let d = copy.actionDetail(detail.action) { Text(d).font(T.Typeface.support) }
                 }
                 Spacer(minLength: 0)
             }
-            .padding(14)
-            .background(Color(.secondarySystemBackground), in: .rect(cornerRadius: 16))
+            .padding(T.Space.l)
+            .background(T.Palette.surface, in: .rect(cornerRadius: T.Radius.card, style: .continuous))
             .accessibilityElement(children: .combine)
         }
     }
@@ -122,9 +151,9 @@ struct DKConversationDetailView: View {
     private var timeline: some View {
         VStack(alignment: .leading, spacing: 0) {
             Text(copy.timelineHeader)
-                .font(.footnote.weight(.semibold)).foregroundStyle(.secondary).textCase(.uppercase)
+                .font(T.Typeface.section).foregroundStyle(T.Palette.neutral).textCase(.uppercase)
                 .accessibilityAddTraits(.isHeader)
-                .padding(.bottom, 10)
+                .padding(.bottom, T.Space.m)
             ForEach(Array(detail.messages.enumerated()), id: \.element.id) { i, m in
                 DKTimelineRow(message: m, isLast: i == detail.messages.count - 1, copy: copy, lang: lang)
             }
@@ -138,36 +167,37 @@ struct DKTimelineRow: View {
     var copy: DKCopy
     var lang: DKLanguage
     @ScaledMetric(relativeTo: .body) private var iconSide: CGFloat = 24
+    private typealias T = DKTokens
 
     var body: some View {
         let tint = DKTheme.color(message.status)
-        HStack(alignment: .top, spacing: 12) {
-            VStack(spacing: 2) {
+        HStack(alignment: .top, spacing: T.Space.m) {
+            VStack(spacing: T.Space.xs) {
                 Image(systemName: DKTheme.symbol(message.status))
                     .font(.body.weight(.semibold)).foregroundStyle(tint)
                     .frame(width: iconSide, height: iconSide)
-                if !isLast { Rectangle().fill(.quaternary).frame(width: 2).frame(maxHeight: .infinity) }
+                if !isLast { Capsule().fill(Color(.separator)).frame(width: 2).frame(maxHeight: .infinity) }
             }
             .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 6) {
-                DKFlowLayout(spacing: 6) {
+            VStack(alignment: .leading, spacing: T.Space.s) {
+                DKFlowLayout(spacing: T.Space.s) {
                     Text(copy.levelWord(message.status)).font(.caption.weight(.bold)).foregroundStyle(tint)
-                    Text(message.date.dkShort(lang)).font(.caption).foregroundStyle(.secondary)
+                    Text(message.date.dkShort(lang)).font(T.Typeface.meta).foregroundStyle(T.Palette.neutral)
                     if message.isTurningPoint { tag(copy.turningPoint, tint) }
-                    if message.isNew { tag(copy.newTag, DKTheme.neutral) }
+                    if message.isNew { tag(copy.newTag, T.Palette.neutral) }
                 }
                 Text(highlighted(tint))
-                    .font(.body)
-                    .padding(12)
+                    .font(T.Typeface.body)
+                    .padding(T.Space.m)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(Color(.secondarySystemBackground), in: .rect(cornerRadius: DKTheme.bubbleRadius))
+                    .background(T.Palette.surface, in: .rect(cornerRadius: T.Radius.bubble, style: .continuous))
                     .overlay {
                         if message.isTurningPoint {
-                            RoundedRectangle(cornerRadius: DKTheme.bubbleRadius).strokeBorder(tint, lineWidth: 2)
+                            RoundedRectangle(cornerRadius: T.Radius.bubble, style: .continuous).strokeBorder(tint, lineWidth: 2)
                         }
                     }
             }
-            .padding(.bottom, isLast ? 0 : 16)
+            .padding(.bottom, isLast ? 0 : T.Space.l + T.Space.xs)
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(accessibilityText)
@@ -175,9 +205,9 @@ struct DKTimelineRow: View {
 
     private func tag(_ text: String, _ tint: Color) -> some View {
         Text(text).font(.caption2.weight(.bold))
-            .padding(.horizontal, 7).padding(.vertical, 2)
+            .padding(.horizontal, T.Space.s).padding(.vertical, 2)
             .foregroundStyle(tint)
-            .background(tint.opacity(0.15), in: .capsule)
+            .background { Capsule().fill(T.Palette.surface).overlay(Capsule().fill(tint.opacity(0.12))) }
     }
 
     private func ranges() -> [Range<String.Index>] {
@@ -188,7 +218,7 @@ struct DKTimelineRow: View {
         var a = AttributedString(message.text)
         for r in ranges() {
             guard let ar = Range<AttributedString.Index>(r, in: a) else { continue }
-            a[ar].backgroundColor = tint.opacity(0.22)
+            a[ar].backgroundColor = tint.opacity(0.18)
             a[ar].underlineStyle = .single
             a[ar].inlinePresentationIntent = .stronglyEmphasized
         }

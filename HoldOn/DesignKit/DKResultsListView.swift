@@ -20,9 +20,11 @@ struct DKResultsListView: View {
                                 .buttonStyle(.plain)
                         }
                     } footer: {
-                        Text(copy.resultsFooter)
+                        Label(copy.resultsFooter, systemImage: "info.circle").font(.footnote).foregroundStyle(DKTheme.neutral)
+                            .padding(.top, DKTokens.Space.xs)
                     }
                 }
+                .listStyle(.insetGrouped)
             }
         }
         .navigationTitle(copy.resultsTitle)
@@ -34,31 +36,34 @@ struct DKResultRowView: View {
     var copy: DKCopy
     var lang: DKLanguage
     @Environment(\.dynamicTypeSize) private var typeSize
-    @ScaledMetric(relativeTo: .title3) private var iconWidth: CGFloat = 28
+    @ScaledMetric(relativeTo: .title3) private var badge: CGFloat = 34
+    private typealias T = DKTokens
 
     var body: some View {
         let tint = DKTheme.color(row.status)
         let header = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2))
                                                   : AnyLayout(HStackLayout(alignment: .firstTextBaseline))
-        HStack(alignment: .top, spacing: 12) {
+        HStack(alignment: .top, spacing: T.Space.m) {
             Image(systemName: DKTheme.symbol(row.status))
-                .font(.title3.weight(.semibold)).foregroundStyle(tint)
-                .frame(width: iconWidth)
+                .font(.body.weight(.semibold)).foregroundStyle(tint)
+                .frame(width: min(badge, 40), height: min(badge, 40))   // capped: the text column needs the width at AX sizes
+                .background(Circle().fill(tint.opacity(row.status.normalised.level == .none ? 0.10 : 0.14)))
                 .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 3) {
+            VStack(alignment: .leading, spacing: T.Space.xs) {
                 header {
                     Text(row.sender ?? copy.unknownSender).font(.headline).lineLimit(typeSize.isAccessibilitySize ? 3 : 1)
+                        .fixedSize(horizontal: false, vertical: typeSize.isAccessibilitySize)
                     if !typeSize.isAccessibilitySize { Spacer(minLength: 8) }
-                    Text(row.date.dkShort(lang)).font(.caption).foregroundStyle(DKTheme.neutral)
+                    Text(row.date.dkShort(lang)).font(T.Typeface.meta).foregroundStyle(DKTheme.neutral)
                 }
                 Text(copy.statusLine(row.status, row.verdict))
-                    .font(.subheadline.weight(.semibold)).foregroundStyle(tint)
-                Text(row.excerpt).font(.subheadline).foregroundStyle(DKTheme.neutral).lineLimit(2)
+                    .font(T.Typeface.chip).foregroundStyle(tint)
+                Text(row.excerpt).font(T.Typeface.support).foregroundStyle(.primary.opacity(0.85)).lineLimit(2)
                 Text(row.isGroup ? "\(copy.appName(row.app)) · \(copy.groupChat)" : copy.appName(row.app))
                     .font(.caption).foregroundStyle(DKTheme.neutral)
             }
         }
-        .padding(.vertical, 4)
+        .padding(.vertical, T.Space.s)
         .contentShape(.rect)
         .accessibilityElement(children: .combine)
     }

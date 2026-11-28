@@ -36,6 +36,8 @@ struct DKOnboardingView: View {
             .scrollBounceBehavior(.basedOnSize)
             footer
         }
+        .background(DKTokens.Palette.background)
+        .tint(DKTokens.Palette.brand)
         .animation(reduceMotion ? nil : .default, value: page)
         .onChange(of: page) { headerFocused = true }   // VoiceOver reads the new page's title
     }
@@ -55,20 +57,27 @@ struct DKOnboardingView: View {
     // MARK: Pages
 
     private var welcome: some View {
-        VStack(alignment: .leading, spacing: 20) {
-            DKAppGlyph().frame(width: 88, height: 88).accessibilityHidden(true)
-            Text(t("Hold on.\nIs that really Mum?", "Moment mal.\nIst das wirklich Mama?"))
-                .font(.largeTitle.weight(.bold)).accessibilityAddTraits(.isHeader)
-                .accessibilityFocused($headerFocused)
-            Text(t("Hold On checks new messages for scam signs and warns you within seconds.",
-                   "Hold On prüft neue Nachrichten auf Betrugszeichen und warnt Sie innerhalb von Sekunden."))
-                .font(.title3)
-            point("lock.fill", t("Everything happens on this iPhone. No message ever leaves it, and it works offline.",
+        VStack(alignment: .leading, spacing: DKTokens.Space.xl) {
+            DKAppGlyph().frame(width: 96, height: 96)
+                .shadow(color: DKTokens.Palette.brand.opacity(0.25), radius: 12, y: 6)
+            VStack(alignment: .leading, spacing: DKTokens.Space.m) {
+                Text(t("Hold on.\nIs that really Mum?", "Moment mal.\nIst das wirklich Mama?"))
+                    .font(DKTokens.Typeface.display).accessibilityAddTraits(.isHeader)
+                    .accessibilityFocused($headerFocused)
+                Text(t("Hold On checks new messages for scam signs and warns you within seconds.",
+                       "Hold On prüft neue Nachrichten auf Betrugszeichen und warnt Sie innerhalb von Sekunden."))
+                    .font(.title3)
+            }
+            VStack(alignment: .leading, spacing: DKTokens.Space.l) {
+                point("lock.fill", t("Everything happens on this iPhone. No message ever leaves it, and it works offline.",
                                  "Alles passiert auf diesem iPhone. Keine Nachricht verlässt es, und es funktioniert auch ohne Internet."))
             point("bubble.left.and.text.bubble.right", t("Works with Messages and WhatsApp, in German and English.",
                                                          "Funktioniert mit der App „Nachrichten“ und mit WhatsApp, auf Deutsch und Englisch."))
-            point("phone.fill", t("When something looks wrong, it tells you the one thing to do next.",
-                                  "Wenn etwas nicht stimmt, sagt Hold On Ihnen, was Sie als Nächstes tun sollten."))
+                point("phone.fill", t("When something looks wrong, it tells you the one thing to do next.",
+                                      "Wenn etwas nicht stimmt, sagt Hold On Ihnen, was Sie als Nächstes tun sollten."))
+            }
+            .padding(DKTokens.Space.l)
+            .background(DKTokens.Palette.surface, in: .rect(cornerRadius: DKTokens.Radius.card, style: .continuous))
         }
     }
 
@@ -130,8 +139,8 @@ struct DKOnboardingView: View {
             ForEach(Array(steps.enumerated()), id: \.offset) { i, s in
                 VStack(alignment: .leading, spacing: 10) {
                     HStack(alignment: .firstTextBaseline, spacing: 12) {
-                        Text("\(i + 1)").font(.headline.monospacedDigit())
-                            .padding(8).frame(minWidth: 30, minHeight: 30).background(Color.accentColor.opacity(0.15), in: .circle)
+                        Text("\(i + 1)").font(.headline.monospacedDigit()).foregroundStyle(DKTokens.Palette.brand)
+                            .padding(8).frame(minWidth: 30, minHeight: 30).background(DKTokens.Palette.brand.opacity(0.12), in: .circle)
                             .accessibilityHidden(true)
                         Text(s).font(.body)
                     }
@@ -202,7 +211,8 @@ struct DKOnboardingView: View {
                 Text(title).font(.headline).frame(maxWidth: .infinity, minHeight: 50)
             }
             .buttonStyle(.borderedProminent)
-            .buttonBorderShape(.roundedRectangle(radius: 14))
+            .buttonBorderShape(.roundedRectangle(radius: DKTokens.Radius.button))
+            .foregroundStyle(DKTokens.Palette.onBrand)
             if skippable {
                 Button { page += 1 } label: {
                     Text(t("Not now", "Nicht jetzt")).font(.body).frame(maxWidth: .infinity, minHeight: 44)
@@ -218,31 +228,37 @@ struct DKOnboardingView: View {
             .accessibilityElement()
             .accessibilityLabel(t("Page \(page + 1) of \(pages)", "Seite \(page + 1) von \(pages)"))
         }
-        .padding(.horizontal, 24).padding(.bottom, 12).padding(.top, 8)
+        .padding(.horizontal, DKTokens.Space.xl).padding(.bottom, DKTokens.Space.m).padding(.top, DKTokens.Space.s)
         .background(.bar)
+        .overlay(alignment: .top) { Divider() }   // pinned footer reads as separate from the scrolling page
     }
 
     // MARK: Pieces
 
     private func header(_ symbol: String, _ title: String, _ body: String) -> some View {
         VStack(alignment: .leading, spacing: 12) {
-            Image(systemName: symbol).font(.system(size: 40)).foregroundStyle(Color.accentColor).accessibilityHidden(true)
+            Image(systemName: symbol).font(.largeTitle).foregroundStyle(DKTokens.Palette.brand).accessibilityHidden(true)
             Text(title).font(.title.weight(.bold)).accessibilityAddTraits(.isHeader)
                 .accessibilityFocused($headerFocused)
             Text(body).font(.title3)
         }
     }
 
+    @ScaledMetric(relativeTo: .body) private var pointBadge: CGFloat = 36
+
     private func point(_ symbol: String, _ text: String) -> some View {
-        HStack(alignment: .top, spacing: 14) {
-            Image(systemName: symbol).font(.title3).foregroundStyle(Color.accentColor).frame(minWidth: 30).accessibilityHidden(true)
-            Text(text).font(.body)
+        HStack(alignment: .top, spacing: DKTokens.Space.m) {
+            Image(systemName: symbol).font(.body.weight(.semibold)).foregroundStyle(DKTokens.Palette.brand)
+                .frame(width: min(pointBadge, 48), height: min(pointBadge, 48))
+                .background(Circle().fill(DKTokens.Palette.brand.opacity(0.12)))
+                .accessibilityHidden(true)
+            Text(text).font(DKTokens.Typeface.body).fixedSize(horizontal: false, vertical: true)
         }
     }
 
     @ViewBuilder private func status(_ ok: Bool, _ text: String) -> some View {
         if ok {
-            Label(text, systemImage: "checkmark.circle.fill").font(.headline).foregroundStyle(DKTheme.call)
+            Label(text, systemImage: "checkmark.circle.fill").font(.headline).foregroundStyle(DKTokens.Palette.success)
         }
     }
 
@@ -255,7 +271,7 @@ struct DKOnboardingView: View {
             RoundedRectangle(cornerRadius: 12).strokeBorder(style: StrokeStyle(lineWidth: 1, dash: [5]))
                 .foregroundStyle(.tertiary)
                 .frame(height: 64)
-                .overlay { Text(t("Screenshot \(step)", "Bildschirmfoto \(step)")).font(.caption).foregroundStyle(.secondary) }
+                .overlay { Text(t("Screenshot \(step)", "Bildschirmfoto \(step)")).font(.caption).foregroundStyle(DKTheme.neutral) }
                 .accessibilityHidden(true)
         }
     }
