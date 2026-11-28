@@ -16,6 +16,10 @@ Updated: 2026-11-28 ~13:10. Solo. ~45 min behind plan.
 - Caches linked, not copied: .local/bbh-cache and .local/bbh-extra are symlinks to ~/Downloads (7.3 GB + 3.1 GB; K§0 paths keep working).
 - distil auth check = `distil whoami` (CLI 0.41 has no `auth status`).
 
+- Xcode project hand-written (no xcodegen/tuist): objectVersion 77, synchronized root group HoldOn/, new Swift files need no pbxproj edits. llama.xcframework vendored into gitignored Vendor/ by scripts/vendor_llama.sh (255 MB stays out of the repo).
+- Team ID and UDID live in .local/apple.env (never printed into files).
+- STATE.md: a helper bug wrote STATE updates to .local/ between 13:25 and 13:46; fixed, root file is the only copy now.
+
 ## Numbers measured (counts)
 - Mishra & Soni CSV: 5,971 rows (4,844 ham, 638 smishing, 489 spam per K§0).
 - local_test handwritten rows: 107 (before real rows are added).
