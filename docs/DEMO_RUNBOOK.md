@@ -10,7 +10,9 @@ leads anywhere real, and nobody taps a link during the demo.
    - Messages: "Filter Unknown Senders" / "Screen Unknown Senders" OFF (otherwise unknown senders make no notification and the trigger never fires).
    - Notifications > Show Previews: Always. Focus: off. Hold On: notifications allowed, Time Sensitive on.
    - Shortcuts automations for Messages and WhatsApp: "Run Immediately" on, action "Check Message" with App / Sender / Message (+ Title / Subtitle).
-   - Hold On app: "Debug: notify every check" OFF (only real alerts appear).
+   - Hold On app: "Debug: notify every check" OFF (only real alerts appear). Tap "Contacts probe" once and allow Contacts.
+   - Contacts app: create two demo contacts with fictional numbers from reserved drama ranges: **Lena** (+49 30 23125 001)
+     and **Michael Brandt** (+44 20 7946 0001). Never use a real person's number.
    - Settings > Privacy & Security > App Privacy Report: ON (needed for scenario 6).
 2. Send one control message (plain text, no link) from the Sender phone and check a run appears (Hold On result list or run log).
 3. Recording: on the Demo iPhone start Screen Recording (Control Center) before each scenario; also film both phones with a
@@ -25,10 +27,10 @@ leads anywhere real, and nobody taps a link during the demo.
 
 | # | From / channel | Send (exact) | Must appear on the Demo iPhone |
 |---|---|---|---|
-| 1 | Sender phone, iMessage or SMS (no link) | a) "Hallo Mama, das ist meine neue Nummer. Mein Handy ist kaputt." | QUIET note (Notification Center, no sound) |
+| 1 | Sender phone, iMessage or SMS (no link) | a) "Hallo Mama, ich bin's, Lena. Das ist meine neue Nummer, mein Handy ist kaputt." | QUIET note with "Claims to be Lena: call Lena on the number you saved" + button "Call on the saved number" |
 | | wait ~20 s | b) "Wie geht es dir? Hab dich lieb" | NO new alert (level unchanged) |
-| | wait ~20 s | c) "Kannst du mir heute noch 1.450 € überweisen? Ist dringend, erkläre es dir später" | LOUD time-sensitive alert, quotes "Earlier: Hallo Mama, das ist meine neue Nummer…" |
-| 2 | Sender phone, SMS or iMessage (no link) | "Hi, it's Martin. Are you at your desk? I need 4 Apple gift cards for a client today, I'll pay you back" | LOUD alert (gift card + unknown sender) |
+| | wait ~20 s | c) "Kannst du mir heute noch 1.450 € überweisen? Ist dringend, erkläre es dir später" | LOUD time-sensitive alert, quotes "Earlier: Hallo Mama, ich bin's, Lena…", same Lena line + call button (dials Lena's SAVED number) |
+| 2 | Sender phone, SMS or iMessage (no link) | "Hi, it's Michael Brandt. Are you at your desk? I need 4 Apple gift cards for a client today, I'll pay you back" | LOUD alert (gift card + unknown sender) + "Claims to be Michael Brandt" + call button |
 | 3 | Sender phone, **iMessage or WhatsApp only** (link) | a) "DHL: Ihre Sendung kommt morgen zwischen 10 und 14 Uhr. Sendungsverfolgung: dhl.de/sendungsverfolgung" | nothing loud (official link) |
 | | same sender, ~20 s later | b) "DHL: Zustellung fehlgeschlagen. Neue Zustellung buchen: dhl.de-zustellung.top/a7" | LOUD "Risky link…" alert (safety rule) |
 | 4 | Saved contact "Friend", WhatsApp or iMessage | a) "Treffen wir uns um 8 am Bahnhof?" | NO alert |
@@ -43,6 +45,8 @@ Notes:
 - German carriers drop SMS **with links** (K§5): every link scenario goes via iMessage or WhatsApp, never SMS.
 - Section 9 requires at least one REAL message over the network on the FINAL build with the phone locked (1 or 2 is best).
 - If a quiet note doesn't show on the lock screen, it is still in Notification Center: swipe down and show it.
+- A greeting alone ("Hallo Mama, neue Nummer") never names a contact: it shows "Call them on the number you already have", no button.
+- A harmless text from a stranger is usually silent (no alert = nothing alarming found, never "safe"); sometimes it gets a quiet note (known limit).
 
 ## Vonage harness (optional, instead of the Sender phone for text-only SMS)
 

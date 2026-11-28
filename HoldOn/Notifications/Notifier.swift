@@ -50,11 +50,14 @@ enum Notifier {
         if let quote, quote != body { text += "\nEarlier: “\(excerpt(quote, 60))”" }
         text += "\n" + action(label, reason: reason)
         if let claim, let name = claim.contactName, claim.canCall {
-            // Section 6c: added on top of the reason's action (never replaces "Don't open the link"). Names the saved
-            // contact on the user's own screen only and offers ONE call on the SAVED number. Without permission: unchanged copy.
-            text += "\nMentions \(name): call \(name) on the number you saved before replying."
+            // Section 6c: added on top of the reason's action (never replaces "Don't open the link"). The sender identified
+            // as a saved contact: name shown on the user's own screen only, ONE call on the SAVED number.
+            text += "\nClaims to be \(name): call \(name) on the number you saved."
             c.categoryIdentifier = claimCategory
             c.userInfo = ["contact_id": claim.contactID ?? ""]
+        } else if claim != nil {
+            // Self-identified without a saved match, or a family greeting ("Hallo Mama"): generic advice, no button.
+            text += "\nCall them on the number you already have."
         }
         c.body = text
         c.interruptionLevel = level == .loud ? .timeSensitive : .passive

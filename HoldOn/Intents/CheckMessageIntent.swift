@@ -101,7 +101,7 @@ struct CheckMessageIntent: AppIntent {
             fields["trusted"] = "\(gate.trusted)"
             fields["gate"] = gate.reason
             fields["lang"] = gate.language
-            fields["contact_claim"] = claim == nil ? "none" : (claim!.canCall ? "saved_contact" : "role")
+            fields["contact_claim"] = claim == nil ? "none" : (claim!.canCall ? "saved_contact" : "unverified")
             RunLog.write(fields)
             if d.post {
                 await Notifier.postAlert(level: d.level, reason: d.reason, label: label, sender: sender, senderKind: signals.senderKind, body: body, quote: d.quote, claim: claim)
