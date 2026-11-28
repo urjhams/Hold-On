@@ -2,11 +2,9 @@
 Updated: 2026-11-28 ~14:45. Solo. ~45 min behind plan.
 
 ## Now
-- Stage: M3 full generation RUNNING (submitted 13:46 with Quân's OK, dry-run $3.88).
-- Next: when done, download to data/private/full-1, run `python ml/smoke_gate.py data/private/full-1 ml/job/train.jsonl data/private/local_test.jsonl` and report bank link rate (all bank rows), German share, thread share, top 10 repeated senders. Then suspicious-only run (600; dry-run + Quân's OK). If bank-with-link > 50%, propose a no-link phishing top-up (~600) after it. Then M4 cleanup (KA§5) and training.
-- App track: A1 done (Quân verified). A2 code built and installed (CheckMessageIntent, debug notification per check); WAITING for Quân: allow notifications, create the automation, gate test (locked phone, incoming iMessage -> DEBUG notification). Then A3.
-- Baselines done (stock Qwen + Gemini 3.1 Pro on local_test v2): ml/results/baselines-local_test-v2.md.
-- Gemini 4: Quân picked gemini-4-carbon (frontier tier); running once with default thinking in a background workflow.
+- ML: full generation done (JOB_SUCCESS 14:39), downloaded to data/private/full-1. Suspicious-only run (600, suspicious.yaml on seed dataset v4) dry-run $0.78; WAITING for Quân's OK. Bank-with-link is 9%, so no no-link phishing top-up needed. Then M4 cleanup (KA§5) + training.
+- App: A2 automation fired on an incoming SMS (intent start + done in runs.jsonl). WAITING for Quân: confirm the DEBUG notification showed on the LOCKED phone; the spec gate says iMessage, so one iMessage test too. Then A3.
+- gemini-4-carbon baseline running in the background.
 
 ## Gates passed
 - S0a: .gitignore commit 488482e (only .gitignore); CLAUDE.md and .local/ untracked (git check-ignore proof); cache quick check K§0 pass (venv imports, llama-server /health); distil auth ok (`distil whoami`).
@@ -14,10 +12,12 @@ Updated: 2026-11-28 ~14:45. Solo. ~45 min behind plan.
 - S0b: HoldOn.xcodeproj (SwiftUI, iOS 27, bundle com.urjhams.HoldOn), llama.xcframework b12728 linked + Embed & Sign, DEVELOPMENT_TEAM empty in the project; Release build installed on the iPhone 16 Plus and launched (process alive; llama_print_system_info runs at launch). Commit 04cdeeb.
 - A1: stock Qwen3-0.6B Q8_0 bundled as a plain resource, mmap (load_mode MMAP), n_ctx 512, GBNF over the 5 labels then greedy, max 8 tokens, GPU with CPU-only fallback, file protection completeUntilFirstUserAuthentication; label produced on the phone (run log: label normal, backend gpu, 317 prompt tokens).
 - Baselines: prompt parity 324/324 (ml/prompt.py chat_prompt vs llama-server /apply-template); stock Qwen3-0.6B and gemini-3.1-pro-preview each run ONCE over local_test v2, 0 Gemini errors.
+- M3 (main part): full generation JOB_SUCCESS 14:39.
+- A2 (pending lock-screen confirmation): Vonage SMS (alphanumeric sender "HoldOn", text only) -> Shortcuts notification automation -> CheckMessageIntent ran in the background: start + done logged, body length matched exactly (one text variable, no duplication), label normal, total 1405 ms.
 - M2: smoke-1 JOB_SUCCESS 13:24; gate failed 3 checks (see Numbers); Quân read 5 thread rows; smoke-2 skipped by decision.
 
 ## Running jobs
-- full generation (3000) on seed dataset v4. All IDs in .local/distil-ids.md.
+- none on distil (IDs in .local/distil-ids.md). Background: gemini-4-carbon baseline.
 
 ## Decisions today (with reason)
 - Kept GitHub's initial commit (LICENSE, README, Xcode .gitignore): already on origin; rewriting needs a force push (not allowed). Our first commit touches only .gitignore.
@@ -44,6 +44,8 @@ Updated: 2026-11-28 ~14:45. Solo. ~45 min behind plan.
 
 - A2: openAppWhenRun is deprecated since iOS 26; the intent uses its replacement supportedModes = .background. Intent logs no message text and no raw sender (short hash + length) because runs.jsonl is copied off the phone. Debug notifications (every check, Time Sensitive, titled "DEBUG") are A2-only and get replaced by policy B in A3.
 
+- Vonage: VONAGE_FROM_NUMBER left empty; scripts/vonage_sms.py sends from alphanumeric sender "HoldOn" (no number rented). Refuses links (carrier filters). For unknown-NUMBER scenarios a rented virtual number is still needed.
+
 ## Numbers measured (counts)
 - local_test 324 rows: 180 real normals (120 tricky, 60 everyday; 60 with unknown senders); 37 real scams (phishing 7, money_bait 25, suspicious 5); 107 handwritten (21 impersonation, 23 benign-thread rows, 19 hard negatives, 8 genuine-then-spoofed rows, suspicious and scam singles). Labels: normal 226, money_bait 31, suspicious 25, phishing 21, impersonation 21. Sender kinds: unknown 159, contact 146, brand 19.
 - train (seeds) 63: imp 11, phish 9, money_bait 10, suspicious 15, normal 18; 11 rows with history. distil_eval 26.
@@ -55,7 +57,11 @@ Updated: 2026-11-28 ~14:45. Solo. ~45 min behind plan.
   - escalation threads final step loud: 1 vs 9 of 9; harmless threads never flagged: 10 vs 8 of 10; spoof threads right: 2 vs 4 of 4. Exact label: 229 vs 295 of 324.
   - stock Qwen collapses to normal (309 of 324), as expected untrained. Gemini latency mean/median/p95 3504/3387/5391 ms; ~302 prompt + 110 thinking tokens per message; cost ~$0.0019/message at assumed list price $2/$12 per M tokens (verify before a slide).
   - Caveat: written rows follow the same definitions as the prompt, so they are easy for Gemini; Gemini's real-text weak spot is suspicious on unknown senders (21 of its 26 false alarms).
-- Spend so far: distil smoke $0.17, full run $3.88 (dry-run); Gemini baseline ~$0.63 (estimate). distil balance ~$199.
+- full-1 (3000 target): 3045 generated, 3038 valid, 17 header repairs, 7 malformed (truncated new message). Labels: normal 1115 (36.7%), phishing 672 (22.1%), impersonation 513 (16.9%), money_bait 389 (12.8%), suspicious 349 (11.5%). German 50.5%, threads 35.6% (1081; target 50%), apps WhatsApp 1474 / Messages 1564. Bank phishing 9/97 with link (9%); bank rows all labels: impersonation 0/114, money_bait 2/14, normal 1/87. Parcel phishing 157/169 with link. Scam rows with link 359/1574 (23%). Near-dup pairs among generated 1930 (cleanup); 0 vs local_test.
+- full-1 top 10 senders: Sparkasse 137, Mama 103, DHL 77, Rachel 62, Dad 62, Lena 55, a UK fictional number 47, ~Evri Delivery 34, another UK fictional number 32, Papa 32 (teacher copies names and numbers: sender shuffle in cleanup, KA§5 step 6).
+- A2 on the phone: intent total 1405 ms (load 770, prompt 569 for 288 tokens), peak footprint 211 MB.
+- Vonage: 1 SMS, EUR 0.10; credit left ~21.90.
+- Spend so far: distil smoke $0.17, full run $3.88 (dry-run), suspicious-only $0.78 pending OK; Gemini baseline ~$0.63 (estimate). distil balance ~$199.
 
 ## Open problems
 - Mishra texts contain U+FFFD and &lt;#&gt; artefacts (kept verbatim).
