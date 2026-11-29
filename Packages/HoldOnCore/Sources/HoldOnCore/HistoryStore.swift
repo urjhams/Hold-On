@@ -114,6 +114,7 @@ public actor HistoryStore {
         #else
         try Self.encoder.encode(all).write(to: url, options: [.atomic])
         #endif
+        BackupExclusion.apply(url)
     }
 
     private static let encoder: JSONEncoder = { let e = JSONEncoder(); e.dateEncodingStrategy = .secondsSince1970; return e }()

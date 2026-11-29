@@ -150,7 +150,8 @@ def main():
     if "--gates" not in a:
         sys.exit("--gates <gate_local_test.jsonl> <gate_fresh_check_v3.jsonl> is required (shipping policy needs the 6d gate)")
     GL, GF = load_gate(a[a.index("--gates") + 1]), load_gate(a[a.index("--gates") + 2])
-    assert {r["id"] for r in LT} <= set(GL) and {r["id"] for r in FC} <= set(GF), "gate dump must cover every row"
+    if not ({r["id"] for r in LT} <= set(GL) and {r["id"] for r in FC} <= set(GF)):
+        raise ValueError("gate dump must cover every row")
     F = {k: full(LT, preds(f), GL) for k, (_, f) in MODELS.items()}
     D = {k: full(LT, preds(f), None) for k, (_, f) in MODELS.items()}  # decision-time policy, for the decision lines only
     LT_SI = load(ROOT / "data/private/local_test_v2_standin.jsonl")
@@ -273,7 +274,8 @@ def main():
     ph = preds("trained-qwen3-0.6b-v1-q8_0.local_test-v2-unknown-standin.jsonl")
     v1n = preds("trained-qwen3-0.6b-q8_0.local_test-v2.jsonl")
     nn_ids = {r["id"] for r in LT_NN if r["sender"] == "No Name"}
-    assert nn_ids <= set(ph), "stand-in replay must cover every No Name row"
+    if not (nn_ids <= set(ph)):
+        raise ValueError("stand-in replay must cover every No Name row")
     ship_v1 = {i: (ph[i] if i in nn_ids else p) for i, p in v1n.items()}
     S = {
         "lt_v1_ship": measures(LT_NN, ship_v1),

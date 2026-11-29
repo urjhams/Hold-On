@@ -55,7 +55,11 @@ struct RootView: View {
                             requestContacts: { Task { _ = await ContactsProbe.requestAccess(); await refreshPermissions() } },
                             addShortcut: { shortcutAdded = true; Task { await refreshPermissions() } },
                             openSettings: { openSettings() },
-                            clearHistory: { Task { try? await CheckMessageIntent.history.clearAll(); ResultsStore.clear(); reload() } },
+                            clearHistory: {
+                                // Also delivered notifications (they show excerpts) and the run log (check metadata).
+                                UNUserNotificationCenter.current().removeAllDeliveredNotifications(); RunLog.clear()
+                                Task { try? await CheckMessageIntent.history.clearAll(); ResultsStore.clear(); reload() }
+                            },
                             removeTrusted: { id in try? CheckMessageIntent.trust.remove(id: id); loadTrusted() }),
                             trusted: trusted
                         ) { ContentView() }   // developer tools row (demo build)

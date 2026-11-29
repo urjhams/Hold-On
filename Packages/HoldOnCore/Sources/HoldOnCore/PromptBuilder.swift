@@ -25,10 +25,18 @@ Answer with the label only.
     }
 
     public static func userTurn(app: String, sender: String, history: [String], body: String) -> String {
-        var lines = ["App: \(app)", "Sender: \(oneLine(sender))", header]
-        lines += historyLines(history).map { "- \($0)" }
-        lines.append("New message: \(oneLine(body))")
+        var lines = ["App: \(stripSpecialTokens(app))", "Sender: \(oneLine(stripSpecialTokens(sender)))", header]
+        lines += historyLines(history.map(stripSpecialTokens)).map { "- \($0)" }
+        lines.append("New message: \(oneLine(stripSpecialTokens(body)))")
         return lines.joined(separator: "\n")
+    }
+
+    /// Chat-template control tokens (Qwen3: <|im_start|>, <|im_end|>, <|endoftext|>, <|fim_…|>, <think>, <tool_call>, …)
+    /// removed from untrusted text, so a message cannot forge a turn of the prompt (Aikido: ChatML injection).
+    /// Training text never contained them, so prompt parity is unchanged. Same rule in ml/prompt.py.
+    static let specialTokenPattern = #"<\|[A-Za-z0-9_]{1,40}\|>|</?(?:think|tool_call|tool_response)>"#
+    public static func stripSpecialTokens(_ s: String) -> String {
+        s.replacingOccurrences(of: specialTokenPattern, with: "", options: .regularExpression)
     }
 
     /// Collapse whitespace runs (incl. newlines) to one space and trim (Python re \s+).

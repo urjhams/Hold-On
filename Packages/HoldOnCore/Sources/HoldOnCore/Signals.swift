@@ -64,10 +64,20 @@ public enum Senders {
 }
 
 public enum SignalExtractor {
-    public static func extract(body: String, sender: String, rules: LinkRules = .shared) -> Signals {
+    /// Zero-width, bidi and other invisible characters removed, then NFKC: "Gi\u{200B}ft card" reads as "Gift card" and
+    /// fullwidth or styled letters as plain ones. Used for signals and links only (the model input stays as received).
+    static let invisible: Set<UInt32> = Set(Array(0x200B...0x200F) + Array(0x202A...0x202E) + Array(0x2060...0x2064) + [0xFEFF])
+    public static func canonical(_ s: String) -> String {
+        String(String.UnicodeScalarView(s.unicodeScalars.filter { !invisible.contains($0.value) })).precomposedStringWithCompatibilityMapping
+    }
+
+    public static func extract(body raw: String, sender: String, rules: LinkRules = .shared) -> Signals {
+        let body = canonical(raw)
+        // Spans point into the text as received; if canonicalising changed it, offsets would be wrong, so no highlights.
+        let spansValid = body == raw
         var s = Signals()
         s.senderKind = senderKind(sender, rules: rules)
-        s.links = links(in: body, rules: rules)
+        s.links = links(in: body, rules: rules).map { spansValid ? $0 : LinkHit(host: $0.host, shapes: $0.shapes, span: Span(location: 0, length: 0)) }
         let ns = body as NSString
         func find(_ pattern: String) -> [Span] {
             guard let re = try? NSRegularExpression(pattern: pattern, options: [.caseInsensitive]) else { return [] }
@@ -80,7 +90,7 @@ public enum SignalExtractor {
         s.money = !money.isEmpty; s.giftCard = !gift.isEmpty; s.codeRequest = !code.isEmpty
         s.personalData = !personal.isEmpty; s.newNumber = !newNum.isEmpty
         s.callback = !callWords.isEmpty && !phone.isEmpty   // a number in the body AND call wording ("ruf mich zurück" alone is normal)
-        s.spans = money + gift + code + personal + newNum + (s.callback ? phone : [])
+        s.spans = spansValid ? money + gift + code + personal + newNum + (s.callback ? phone : []) : []
         return s
     }
 

@@ -29,7 +29,8 @@ if not ext.exists():
 adapter = next(p.parent for p in ext.rglob("adapter_config.json"))
 cfg = json.loads((adapter / "adapter_config.json").read_text())
 print("adapter:", adapter.relative_to(out), "base in adapter:", cfg.get("base_model_name_or_path"), "r:", cfg.get("r"), "targets:", cfg.get("target_modules"))
-assert ("1.7" in name) == ("1.7" in str(base).lower()), "base/adapter size mismatch (KB§10)"
+if not (("1.7" in name) == ("1.7" in str(base).lower())):
+    raise ValueError("base/adapter size mismatch (KB§10)")
 
 merged = out / "merged-hf"
 if not (merged / "config.json").exists():

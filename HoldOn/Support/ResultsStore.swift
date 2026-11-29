@@ -27,6 +27,7 @@ enum ResultsStore {
         let all = Array(([e] + load()).prefix(cap))
         guard let d = try? JSONEncoder().encode(all) else { return }
         try? d.write(to: url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+        BackupExclusion.apply(url)
     }
 
     static func clear() { try? FileManager.default.removeItem(at: url) }

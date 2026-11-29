@@ -41,5 +41,6 @@ public struct TrustedSenders: Sendable {
         #else
         try d.write(to: url, options: [.atomic])
         #endif
+        BackupExclusion.apply(url)
     }
 }

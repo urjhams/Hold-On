@@ -47,7 +47,8 @@ for i in sorted(change):
     new = fresh(german)
     log.append({"row": i, "old_sender": p["sender"], "new_sender_kind": "+49 15x" if german else "+44 7700 900xxx"})
     rows[i]["messages"][0]["content"] = user_turn(p["app"], new, p["history"], p["body"])
-    assert rows[i]["messages"][0]["content"].split("\n")[2] == HEADER
+    if not (rows[i]["messages"][0]["content"].split("\n")[2] == HEADER):
+        raise RuntimeError("rewritten user turn lost the history header")
 
 shutil.copy(P, P.with_suffix(".before_role_fix.jsonl"))
 P.write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows))

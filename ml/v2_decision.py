@@ -70,7 +70,8 @@ def main():
         rows = load(ROOT / test)
         p1 = {x["id"]: x["pred"] for x in load(RES / f1)}
         p2 = {x["id"]: x["pred"] for x in load(RES / f2)}
-        assert set(p1) == set(p2) == {r["id"] for r in rows}, key
+        if not (set(p1) == set(p2) == {r["id"] for r in rows}):
+            raise ValueError(key)
         M[key] = (measures(rows, p1), measures(rows, p2))
     checks = []
     for form in ("numbers", "No Name"):

@@ -55,13 +55,17 @@ def main():
     # v1 cleaned set (relabelled copy), seeds first in the file
     v1_rows = [json.loads(l) for l in open(args.v1)]
     v1_meta = [json.loads(l) for l in open(args.v1_meta)]
-    assert [U(r) for r in v1_rows[:len(seed_rows)]] == [U(r) for r in seed_rows], "v1 file must start with the seeds"
+    if not ([U(r) for r in v1_rows[:len(seed_rows)]] == [U(r) for r in seed_rows]):
+        raise ValueError("v1 file must start with the seeds")
     v1 = []
     for k, (r, m) in enumerate(zip(v1_rows[len(seed_rows):], v1_meta)):
-        p = parse(U(r)); assert p is not None
+        p = parse(U(r))
+        if p is None:
+            raise ValueError("unparseable v1 row")
         p.update(label=A(r), lang=m["lang"], src="v1", order=k)
         v1.append(p)
-    assert len(v1) == len(v1_meta)
+    if not (len(v1) == len(v1_meta)):
+        raise ValueError("v1 rows and v1 meta differ in length")
 
     # 1-3. generated rows: repair, drops
     # --run none: no generated rows (generation not run), v1 relabelled + "No Name" shuffle + rebalance only
@@ -156,7 +160,8 @@ def main():
             if pe:
                 p["history"] = [h.replace(old, nv) for h in p["history"]]
                 p["body"] = p["body"].replace(old, nv)
-        assert signals.sender_kind(p["sender"]) == "unknown", kind
+        if not (signals.sender_kind(p["sender"]) == "unknown"):
+            raise RuntimeError(kind)
         smap.append((kind, old, p["sender"]))
     all_other = reserved - {p["old_sender"] for p in new}
     new_vals = [p["sender"] for p in new]
@@ -215,7 +220,9 @@ def main():
     # A row whose new user turn would equal an existing one keeps its number. Seeds reported separately.
     seed_ps = []
     for r in seed_rows:
-        p = parse(U(r)); assert p is not None
+        p = parse(U(r))
+        if p is None:
+            raise ValueError("unparseable seed row")
         p.update(label=A(r), src="seed", user_orig=U(r))
         seed_ps.append(p)
     taken = {U(r) for r in seed_rows} | {user_turn(p["app"], p["sender"], p["history"], p["body"]) for p in final}
@@ -249,7 +256,8 @@ def main():
     for p in final:
         u = user_turn(p["app"], p["sender"], p["history"], p["body"])
         q = parse(u)
-        assert q is not None and q["sender"] == p["sender"] and q["history"] == p["history"]
+        if not (q is not None and q["sender"] == p["sender"] and q["history"] == p["history"]):
+            raise RuntimeError("user turn does not round-trip through parse()")
         users.append(u)
         lines.append(json.dumps({"messages": [{"role": "user", "content": u}, {"role": "assistant", "content": p["label"]}]}, ensure_ascii=False))
     (out / "train.jsonl").write_text("\n".join(lines) + "\n")

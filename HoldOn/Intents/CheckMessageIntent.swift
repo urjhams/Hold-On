@@ -133,6 +133,18 @@ struct CheckMessageIntent: AppIntent {
             await finish(d: d, label: label, signals: signals, gate: gate, claim: claim, app: app, sender: sender, body: body, failed: false)
             if Notifier.debugEveryCheck { await Notifier.postDebug(label: "\(r.label) → \(d.level)", totalMs: r.totalMs, sender: sender, body: body) }
             return r.label
+        } catch ClassifierError.tooLong(let n) {
+            // Too long for the model context even without history: never "normal" (Aikido). Untrusted-gate handling with a
+            // suspicious guess: unknown sender -> quiet "Too long to check", contact -> none unless a deterministic signal.
+            var tooLong = gate
+            tooLong.trusted = false; tooLong.reason = "too_long"
+            let d = AlertPolicy.decideTooLong(signals: signals, body: body, state: state, sharedSender: SignalExtractor.isPlaceholder(sender),
+                                              contactNeedsSignal: contactNeedsSignal, trustedSender: trustedSender)
+            try? await history.record(app: app, sender: sender, body: body, level: d.level, now: now)
+            RunLog.write(base.merging(["event": "too_long", "prompt_tokens": "\(n)", "level": "\(d.level)", "reason": d.reason.rawValue,
+                                       "posted": "\(d.post)", "signals": signalSummary(signals)]) { $1 })
+            await finish(d: d, label: .suspicious, signals: signals, gate: tooLong, claim: claim, app: app, sender: sender, body: body, failed: false)
+            return "too_long"
         } catch {
             RunLog.write(base.merging(["event": "error", "model": model.lastPathComponent, "error": "\(error)"]) { $1 })
             await safetyRuleOnly(app: app, sender: sender, body: body, signals: signals, state: state, now: now, claim: claim, gate: gate)

@@ -45,13 +45,14 @@ struct DKCopy: Sendable {
         switch r {
         case .languageNotSupported: t("language not supported", "Sprache nicht unterstützt")
         case .tooShort: t("too short", "zu kurz")
+        case .tooLong: t("too long to check", "zu lang zum Prüfen")
         }
     }
 
     func rulesOnlySuffix(_ r: DKRulesOnly) -> String {
         switch r {
         case .groupChat: t("(group chat: link check only)", "(Gruppenchat: nur Linkprüfung)")
-        case .languageNotSupported, .tooShort: t("(basic check only)", "(nur Basisprüfung)")
+        case .languageNotSupported, .tooShort, .tooLong: t("(basic check only)", "(nur Basisprüfung)")
         }
     }
 
@@ -78,6 +79,8 @@ struct DKCopy: Sendable {
         case .notJudged(let r): return notJudgedReason(r).dkCapitalisedFirst
         case .level(_, rulesOnly: .groupChat?):
             if case .riskyLink(nil) = v { return t("A risky link in this group?", "Riskanter Link in dieser Gruppe?") }
+        case .level(_, rulesOnly: .tooLong?):
+            if case .suspicious = v { return t("Too long to check. Read with care.", "Zu lang zum Prüfen. Bitte aufmerksam lesen.") }
         case .level: break
         }
         return switch v {
@@ -107,6 +110,9 @@ struct DKCopy: Sendable {
         case .notJudged(.languageNotSupported):
             return t("Hold On only judges German and English messages. Links and requests for money are still checked.",
                      "Hold On bewertet nur deutsche und englische Nachrichten. Links und Bitten um Geld werden trotzdem geprüft.")
+        case .notJudged(.tooLong), .level(_, rulesOnly: .tooLong?):
+            return t("This message is longer than Hold On can judge on the phone. Links and requests for money are still checked.",
+                     "Diese Nachricht ist länger, als Hold On auf dem Telefon bewerten kann. Links und Bitten um Geld werden trotzdem geprüft.")
         case .notJudged(.tooShort):
             return t("Only a few words, so Hold On can’t judge it. Links and requests for money are still checked.",
                      "Nur wenige Wörter, deshalb kann Hold On sie nicht bewerten. Links und Bitten um Geld werden trotzdem geprüft.")

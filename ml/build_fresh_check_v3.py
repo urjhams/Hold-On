@@ -73,7 +73,8 @@ def main():
             if I_pick.match(g) is not None:
                 skipped["near_dup_within_fresh"] += 1; continue
             I_pick.add(g); r["_taken"] = True; out.append(r)
-        assert len(out) == n, f"only {len(out)} of {n}"
+        if not (len(out) == n):
+            raise ValueError(f"only {len(out)} of {n}")
         return out
 
     tricky = pick(N_TRICKY, lambda r: cats(r["TEXT"]) and len(r["TEXT"]) >= 20)
@@ -100,7 +101,8 @@ def main():
             r["sender"] = uniq(lambda: f"{rng.choice(FIRST)} {rng.choice(LAST)}")
             r["sender_kind"] = "contact"
         r["user"] = user_turn(r["app"], r["sender"], r["history"], r["body"])
-    assert len({r["id"] for r in rows}) == len(rows) == 100
+    if not (len({r["id"] for r in rows}) == len(rows) == 100):
+        raise ValueError("expected 100 rows with unique ids")
     OUT.write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows))
     sha = hashlib.sha256(OUT.read_bytes()).hexdigest()
     ts = datetime.now(timezone.utc).astimezone().isoformat(timespec="seconds")
