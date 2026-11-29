@@ -176,11 +176,13 @@ struct DKConversationDetailView: View {
                   systemImage: "checkmark.seal")
                 .font(.footnote).foregroundStyle(T.Palette.neutral)
         } else {
+            // A quiet link-style button: the warning's one action stays the strongest thing on screen.
             Button { confirmTrust = true } label: {
-                Label(tr("This is genuine: trust this sender", "Das ist echt: diesem Absender vertrauen"), systemImage: "checkmark.seal")
+                Text(tr("This is genuine: trust this sender", "Das ist echt: diesem Absender vertrauen"))
+                    .font(.footnote).underline()
                     .frame(maxWidth: .infinity)
             }
-            .buttonStyle(.bordered).controlSize(.large)
+            .buttonStyle(.borderless)
             .confirmationDialog(tr("Trust this sender?", "Diesem Absender vertrauen?"), isPresented: $confirmTrust, titleVisibility: .visible) {
                 Button(tr("Trust this sender", "Absender vertrauen")) { t.onTrust(); trustedNow = true }
             } message: {
