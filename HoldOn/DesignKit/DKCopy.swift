@@ -279,7 +279,14 @@ enum DKNotificationCopy {
     }
 
     static func oneLine(_ s: String) -> String {
-        s.split(whereSeparator: \.isWhitespace).joined(separator: " ")
+        displaySafe(s).split(whereSeparator: \.isWhitespace).joined(separator: " ")
+    }
+
+    /// Bidi controls removed from message text before it is shown (Aikido: a sender could reorder the warning text).
+    /// Zero-width joiners stay: emoji sequences need them.
+    static let bidiControls: Set<UInt32> = Set([0x061C, 0x200E, 0x200F] + Array(0x202A...0x202E) + Array(0x2066...0x2069))
+    static func displaySafe(_ s: String) -> String {
+        String(String.UnicodeScalarView(s.unicodeScalars.filter { !bidiControls.contains($0.value) }))
     }
 
     /// Cut at the last space before `n` characters, never mid-word.

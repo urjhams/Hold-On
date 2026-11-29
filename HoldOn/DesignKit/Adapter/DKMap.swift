@@ -99,7 +99,7 @@ enum DKMap {
     static func messages(_ history: [StoredMessage], sender: String) -> [DKMessage] {
         let turning = history.firstIndex { $0.level > .none }
         return history.enumerated().map { i, m in
-            DKMessage(id: "\(m.date.timeIntervalSince1970)-\(i)", text: m.text, date: m.date, status: .level(level(m.level)),
+            DKMessage(id: "\(m.date.timeIntervalSince1970)-\(i)", text: DKNotificationCopy.displaySafe(m.text), date: m.date, status: .level(level(m.level)),
                       highlights: highlights(m.text, sender: sender), isTurningPoint: i == turning, isNew: i == history.count - 1)
         }
     }

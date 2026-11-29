@@ -62,3 +62,42 @@ import Testing
         #expect(try dir.appendingPathComponent("history.json").resourceValues(forKeys: [.isExcludedFromBackupKey]).isExcludedFromBackup == true)
     }
 }
+
+/// Aikido rescan (second round).
+@Suite struct AikidoRound2Tests {
+    let stranger = "+44 7700 900123"
+
+    @Test func bracketedIPv6LinksAreRisky() {
+        let s = SignalExtractor.extract(body: "Login: http://[2001:db8::1]:8080/konto", sender: stranger)
+        #expect(s.hasRiskyLink && s.links.first?.shapes == ["ip_address"])
+        #expect(SignalExtractor.extract(body: "Fotos: https://[::ffff:192.0.2.1]/x", sender: "~Kai").hasRiskyLink)
+        let g = AlertPolicy.group(signals: SignalExtractor.extract(body: "Fotos: http://[2001:db8::2]/a", sender: "~Kai"), state: SenderState())
+        #expect(g.level == .loud)
+    }
+
+    @Test func everyFormatCharacterIsRemovedForSignals() {
+        // U+2066 (isolate) and U+E0041 (tag) are format characters outside the first list.
+        #expect(SignalExtractor.extract(body: "Bitte kauf eine Gift\u{2066} card", sender: stranger).giftCard)
+        #expect(SignalExtractor.extract(body: "Schick mir dein Pass\u{E0041}wort", sender: stranger).personalData)
+    }
+
+    @Test func noticeOrTapbackWithASignalIsStillChecked() {
+        #expect(PreFilter.decide("Missed voice call. Schick mir den Code aus der SMS") == .check)
+        #expect(PreFilter.decide("Missed voice call") != .check)
+    }
+
+    @Test func trustedSenderGiftCardStaysLoud() {
+        let s = SignalExtractor.extract(body: "Kaufen Sie zwei Google Play Karten und senden Sie die Nummern.", sender: "Vodafone")
+        #expect(AlertPolicy.level(label: .suspicious, signals: s, trustedSender: true) == (.loud, .trustedHardSignal))
+    }
+
+    @Test func modelUnavailableIsNeverATrustedNormal() {
+        let body = "Hallo, ich bin's. Bitte überweise mir heute 300 €."
+        let d = AlertPolicy.decideWithoutModel(signals: SignalExtractor.extract(body: body, sender: stranger), body: body,
+                                               state: SenderState(), contactNeedsSignal: true)
+        #expect(d.level >= .quiet && d.post)
+        let plain = "Wir sehen uns morgen."
+        #expect(AlertPolicy.decideWithoutModel(signals: SignalExtractor.extract(body: plain, sender: "Anna"), body: plain,
+                                               state: SenderState(), contactNeedsSignal: true).level == .none)
+    }
+}

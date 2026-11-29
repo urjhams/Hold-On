@@ -28,7 +28,9 @@ preds = {}
 if len(sys.argv) > 1:
     preds = {json.loads(l)["id"]: json.loads(l)["pred"] for l in open(sys.argv[1])}
 out = ROOT / "HoldOn/Resources/device_cases.jsonl"
-out.parent.mkdir(parents=True, exist_ok=True)
+# Aikido: never follow a symlink out of the checkout (the output and every parent must resolve inside ROOT).
+if out.is_symlink() or out.parent.is_symlink() or ROOT.resolve() not in out.resolve().parents:
+    raise ValueError(f"refusing to write {out}: symlink or outside the repository")
 with open(out, "w") as f:
     for r in rows:
         r["user"] = user_turn(r["app"], r["sender"], r["history"], r["body"])

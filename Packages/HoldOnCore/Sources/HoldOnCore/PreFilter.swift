@@ -37,7 +37,9 @@ public enum PreFilter {
             return .skip("emoji_only")
         }
         let s = SignalExtractor.extract(body: t, sender: "")
-        if !s.links.isEmpty || s.money || s.giftCard { return .check }
+        // Any link or deterministic signal (money, gift card, code, personal data, callback, "new number"): a scam dressed
+        // as a notice or tapback still gets checked (Aikido: sender-controlled text must not buy a skip).
+        if !s.links.isEmpty || s.deterministic { return .check }
         let l = t.lowercased()
         // Tapbacks: a verb, then ONE matching double-quoted message, nothing else.
         let reaction = #"^(liked|loved|disliked|laughed at|emphasized|emphasised|questioned|reacted .{1,4} to|gefällt|hat|mag) [“"„][^“”"„]*[”"“]( mit .{1,4} markiert| markiert| hervorgehoben| gefallen)?$"#

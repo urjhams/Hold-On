@@ -50,6 +50,7 @@ actor LlamaClassifier {
 
     func classify(prompt: String, model: URL) throws -> Classification {
         do { return try run(prompt: prompt, model: model, cpuOnly: false) }
+        catch ClassifierError.tooLong(let n) { throw ClassifierError.tooLong(n) }   // same length on CPU: no second try
         catch { return try run(prompt: prompt, model: model, cpuOnly: true) }
     }
 
@@ -114,6 +115,7 @@ actor LlamaClassifier {
             n += 1
             rc = llama_process(ctx, LLAMA_PROCESS_TYPE_DECODE, batch)
             guard rc == 0 else { throw ClassifierError.process(rc) }
+            llama_synchronize(ctx) // every generated token: logits are read only after the GPU is done (Aikido)
         }
         return Classification(
             label: out, backend: cpuOnly ? "cpu-fallback" : "gpu", modelFile: url.lastPathComponent,
