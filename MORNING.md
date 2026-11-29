@@ -34,7 +34,7 @@ Checked on the Mac: Release and Debug device builds succeed; HoldOnCore 77/77 te
 - `DKCopyChecks` (copy rules) compiles in Debug but has no runner (no app test target); its rules did not change.
 - "Shortcut added" is self-reported (the button only records it; there is no shared shortcut link yet); a real check also marks it done.
 - The automation steps dropped "Run Immediately"; if iOS 27 asks for it, step 3 needs it back (onboarding copy only).
-- First launch after Reset history on a phone whose check history is empty: the hub may say "Almost done" until one message is checked (only if the app never stored a check before this build).
+- Reset history does NOT reopen setup: every intent run sets the persisted `automationRan` flag (UserDefaults), which Reset history never clears. Only a fresh install with no check yet shows "Almost done" / "Setup not finished".
 - The detail-entrance memory (UserDefaults `dk.entrance.played`) and seen-memory store only ids, no content.
 
 ## Commands
