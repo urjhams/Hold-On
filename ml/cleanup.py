@@ -593,7 +593,8 @@ def main():
     for p in final:
         u = user_turn(p["app"], p["sender"], p["history"], p["body"])
         q = parse(u)
-        assert q is not None and q["sender"] == p["sender"] and q["history"] == p["history"], u
+        if not (q is not None and q["sender"] == p["sender"] and q["history"] == p["history"]):
+            raise RuntimeError(u)
         train_users.append(u)
         lines.append(json.dumps({"messages": [{"role": "user", "content": u}, {"role": "assistant", "content": p["label"]}]},
                                 ensure_ascii=False))

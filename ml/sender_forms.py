@@ -32,16 +32,20 @@ def nn_variant(src, dst):
         for r in rows:
             if eligible(r["app"], r["sender"]):
                 r = dict(r, sender=NO_NAME, user=user_turn(r["app"], NO_NAME, r["history"], r["body"]))
-                assert signals.sender_kind(r["sender"]) == "unknown"
+                if not (signals.sender_kind(r["sender"]) == "unknown"):
+                    raise RuntimeError("No Name sender must classify as unknown")
                 n += 1
             f.write(json.dumps(r, ensure_ascii=False) + "\n")
     print(json.dumps({"src": Path(src).name, "dst": Path(dst).name, "rows": len(rows), "sender_to_no_name": n}))
 
 
 if __name__ == "__main__":
-    assert is_unknown_phone("+44 7700 900123") and is_unknown_phone("+1 (312) 555-0100") and is_unknown_phone("015112345678")
-    assert not is_unknown_phone("~Lena") and not is_unknown_phone("a.b@icloud.com") and not is_unknown_phone("DHL")
-    assert not is_unknown_phone("Mama") and not is_unknown_phone("No Name") and not is_unknown_phone("")
+    if not (is_unknown_phone("+44 7700 900123") and is_unknown_phone("+1 (312) 555-0100") and is_unknown_phone("015112345678")):
+        raise RuntimeError("sender_forms self-test failed: unknown phone numbers")
+    if not (not is_unknown_phone("~Lena") and not is_unknown_phone("a.b@icloud.com") and not is_unknown_phone("DHL")):
+        raise RuntimeError("sender_forms self-test failed: names, emails, short codes")
+    if not (not is_unknown_phone("Mama") and not is_unknown_phone("No Name") and not is_unknown_phone("")):
+        raise RuntimeError("sender_forms self-test failed: roles, No Name, empty")
     if len(sys.argv) == 4 and sys.argv[1] == "nn":
         nn_variant(sys.argv[2], sys.argv[3])
     else:

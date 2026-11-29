@@ -117,15 +117,21 @@ def main():
 
     if a.dry_run:
         b = request_body(system, rows[0]["user"], "text/x.enum", thinking_config("gemini-3-pro-preview", {"thinking": True}))
-        assert b["generationConfig"]["responseSchema"]["enum"] == list(LABELS) and b["generationConfig"]["temperature"] == 0
-        assert "thinkingConfig" not in request_body(system, rows[0]["user"], "text/x.enum", None)["generationConfig"]
-        assert parse_label({"candidates": [{"content": {"parts": [{"text": "phishing"}]}}]})[0] == "phishing"
-        assert parse_label({"candidates": [{"content": {"parts": [{"text": '"normal"'}]}}]})[0] == "normal"
-        assert parse_label({"candidates": [{"content": {"parts": [{"text": "x", "thought": True}, {"text": "money_bait"}]}}]})[0] == "money_bait"
-        assert pick_model([{"name": "models/gemini-2.5-pro", "supportedGenerationMethods": ["generateContent"]},
+        if not (b["generationConfig"]["responseSchema"]["enum"] == list(LABELS) and b["generationConfig"]["temperature"] == 0):
+            raise RuntimeError("dry-run check failed: enum schema or temperature")
+        if not ("thinkingConfig" not in request_body(system, rows[0]["user"], "text/x.enum", None)["generationConfig"]):
+            raise RuntimeError("dry-run check failed: thinkingConfig sent when disabled")
+        if not (parse_label({"candidates": [{"content": {"parts": [{"text": "phishing"}]}}]})[0] == "phishing"):
+            raise RuntimeError("dry-run check failed: parse_label plain label")
+        if not (parse_label({"candidates": [{"content": {"parts": [{"text": '"normal"'}]}}]})[0] == "normal"):
+            raise RuntimeError("dry-run check failed: parse_label quoted label")
+        if not (parse_label({"candidates": [{"content": {"parts": [{"text": "x", "thought": True}, {"text": "money_bait"}]}}]})[0] == "money_bait"):
+            raise RuntimeError("dry-run check failed: parse_label skips thought parts")
+        if not (pick_model([{"name": "models/gemini-2.5-pro", "supportedGenerationMethods": ["generateContent"]},
                            {"name": "models/gemini-3-pro-preview", "supportedGenerationMethods": ["generateContent"]},
                            {"name": "models/gemini-3-pro-image-preview", "supportedGenerationMethods": ["generateContent"]},
-                           {"name": "models/gemini-2.5-flash", "supportedGenerationMethods": ["generateContent"]}])[0]["name"] == "models/gemini-3-pro-preview"
+                           {"name": "models/gemini-2.5-flash", "supportedGenerationMethods": ["generateContent"]}])[0]["name"] == "models/gemini-3-pro-preview"):
+            raise RuntimeError("dry-run check failed: pick_model ranking")
         print(f"dry-run ok: {len(rows)} rows, key {'present' if load_key() else 'MISSING'}, no request sent")
         return
 

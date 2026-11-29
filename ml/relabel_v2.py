@@ -20,7 +20,8 @@ log = []
 for i, why in RELABEL.items():
     u, a = rows[i]["messages"][0]["content"], rows[i]["messages"][1]
     sender = u.split("\n")[1][8:].strip().lower()
-    assert sender in BARE and a["content"] == "impersonation", (i, sender, a["content"])
+    if not (sender in BARE and a["content"] == "impersonation"):
+        raise ValueError((i, sender, a["content"]))
     a["content"] = "phishing"
     log.append({"row": i, "old": "impersonation", "new": "phishing", "why": why})
 OUT.parent.mkdir(parents=True, exist_ok=True)

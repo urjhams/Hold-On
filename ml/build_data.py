@@ -88,7 +88,8 @@ def expand(groups, split, senders, prefix):
         sender = fill(g["s"], senders, cache)
         bodies = [fill(b, senders, cache) for b, _ in g["m"]]
         for si, (_, label) in enumerate(g["m"]):
-            assert label in LABELS, label
+            if label not in LABELS:
+                raise ValueError(label)
             rows.append(dict(id=f"{prefix}{gi:03d}.{si}", split=split, kind=g["k"], lang=g["l"], fidelity=g["f"],
                              app=g["a"], sender=sender, history=bodies[:si], body=bodies[si], label=label,
                              thread=len(g["m"]) > 1, source="handwritten"))
@@ -120,7 +121,8 @@ def pick_distinct(cands, n, chosen_grams, pred=lambda r: True):
             continue
         chosen_grams.append(g)
         out.append(r)
-    assert len(out) == n, f"only {len(out)} of {n}"
+    if not (len(out) == n):
+        raise ValueError(f"only {len(out)} of {n}")
     return out
 
 
@@ -172,7 +174,8 @@ def main():
     # hand labels for real scams (selection and RNG draws above stay unchanged)
     sel = {f"ms{r['idx']}" for r in smish + spam}
     missing = sel - {f"ms{k}" for k in LABEL_OVERRIDE}
-    assert not missing, f"unlabelled real scams: {sorted(missing)}"
+    if missing:
+        raise ValueError(f"unlabelled real scams: {sorted(missing)}")
     for r in lt:
         if r["id"] in sel:
             r["label"], r["label_auto"] = LABEL_OVERRIDE[int(r["id"][2:])], False
@@ -208,8 +211,10 @@ def main():
     for r in lt + train + ev:
         r["user"] = user_turn(r["app"], r["sender"], r["history"], r["body"])
     ids = [r["id"] for r in lt + train + ev]
-    assert len(ids) == len(set(ids)), "duplicate ids"
-    assert not ({r["user"] for r in train} & {r["user"] for r in ev}), "identical train/test rows"
+    if not (len(ids) == len(set(ids))):
+        raise ValueError("duplicate ids")
+    if {r["user"] for r in train} & {r["user"] for r in ev}:
+        raise ValueError("identical train/test rows")
 
     PRIV.mkdir(parents=True, exist_ok=True)
     JOB.mkdir(parents=True, exist_ok=True)
