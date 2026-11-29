@@ -8,7 +8,7 @@ Built at Big Berlin Hack (28-29 Nov 2026), distil labs track "Going Offline". Te
 
 ## Demo video
 
-**Submission video (110 s):** [docs/assets/submission_video.mp4](docs/assets/submission_video.mp4)
+**Submission video (110 s):** https://youtu.be/8hheG9wHseM (also in the repo: [docs/assets/submission_video.mp4](docs/assets/submission_video.mp4))
 
 Screen recording (94 s): [docs/assets/readme.mp4](docs/assets/readme.mp4)
 
@@ -61,6 +61,7 @@ Full steps: [docs/SETUP.md](docs/SETUP.md). Demo checklist: [docs/DEMO_RUNBOOK.m
 | **distil labs** | Synthetic training data from ~60 seeds, fine-tuning Qwen3-0.6B (shipped) and a Qwen3-1.7B challenger, held-out eval (8 -> 24 of 26) | `ml/job/`, `ml/configs/`, `ml/build_data.py`, `ml/cleanup.py` |
 | **Google Gemini API** | Cloud baseline: same prompt, output restricted to the 5 labels, run once per test set. Mac script only, never in the app | `ml/gemini_baseline.py`, `ml/results/gemini-*` |
 | **Vonage** | Sent the real test and demo SMS from rented UK numbers to our own phone (text only, dry-run by default) | `scripts/vonage_sms.py` |
+| **Tavily** | Web search for the coding agent during development: research on scam patterns, warning pages and technical questions. Dev only, never in the app | development |
 | **Aikido** | Security scans of the repo, findings fixed in PRs #5-#11; report screenshot [aikido_scan.png](aikido_scan.png) | [docs/SECURITY.md](docs/SECURITY.md) |
 
 Other tools: [llama.cpp](https://github.com/ggml-org/llama.cpp) b12728 (MIT), [Qwen3-0.6B](https://huggingface.co/Qwen) (Apache 2.0), Apple NaturalLanguage (language gate), App Intents + Shortcuts (background trigger), Contacts (optional, read-only), SwiftUI.
