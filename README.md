@@ -128,6 +128,10 @@ No partner API runs inside the app. Keys live only in a gitignored local file.
 - Only the incoming side of a conversation is seen. Group chats: WhatsApp groups are detected (the trigger's Subtitle carries the group name) and never sent to the model; only the link rule runs: a risky link from an unknown member (number or "~Name") is loud, from a saved contact a quiet note. Each group has one history, so after an alert the group stays at that level for 7 days (a later, louder alert still posts; "Reset history" clears it). iMessage / SMS groups are not detected (the trigger passed no Subtitle in any test) and are checked like a 1:1 message.
 - The user creates the automation by hand: the app cannot install it. Apple may change the notification trigger. The detection core does not depend on it.
 - Long-term romance / "pig butchering" scams, email and other apps are out of scope.
+- **Sender identity comes from the iOS trigger and is not verified.** A "Maybe: X" sender can be re-joined to the wrong stranger's thread that used the same name, and a sender label that looks like a saved-contact name or a brand ID is taken at face value.
+- **WhatsApp groups are keyed by their display name.** Two groups with the same name share one history.
+- **Unicode look-alike and brand look-alike domains** (e.g. Cyrillic letters in a brand name, a brand spelled with extra words) are not all caught by the link rules.
+- **For scams without a link, one small on-device model is the main detector.** The deterministic rules catch links, money, codes and data requests; everything else rests on Qwen3-0.6B.
 
 ## Setup
 
