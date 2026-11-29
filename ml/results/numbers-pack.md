@@ -13,18 +13,18 @@ Sender form: v1 is scored with the REAL sender numbers (what the phone does now:
 
 | Measure | stock Qwen3-0.6B (untrained) | trained Qwen3-0.6B v1 (ours) | Gemini 3.1 Pro (cloud) | Gemini 4 Carbon (cloud) |
 |---|---|---|---|---|
-| **Real normal texts flagged / loud** (headline false alarms) | **0 / 0 of 180** | **37 / 5 of 180** | **23 / 7 of 180** | **3 / 1 of 180** |
-| ... tricky (sound like scams), flagged / loud | 0 / 0 of 120 | 26 / 5 of 120 | 17 / 7 of 120 | 1 / 1 of 120 |
+| **Real normal texts flagged / loud** (headline false alarms) | **2 / 0 of 180** | **39 / 5 of 180** | **25 / 7 of 180** | **5 / 1 of 180** |
+| ... tricky (sound like scams), flagged / loud | 2 / 0 of 120 | 28 / 5 of 120 | 19 / 7 of 120 | 3 / 1 of 120 |
 | ... everyday chat, flagged / loud | 0 / 0 of 60 | 11 / 0 of 60 | 6 / 0 of 60 | 2 / 0 of 60 |
-| ... from a contact, flagged / loud | 0 / 0 of 120 | 3 / 3 of 120 | 5 / 5 of 120 | 0 / 0 of 120 |
-| ... from an unknown sender, flagged / loud | 0 / 0 of 60 | 34 / 2 of 60 | 18 / 2 of 60 | 3 / 1 of 60 |
-| Rule-written normals (apart), flagged | 1 of 46 | 1 of 46 | 2 of 46 | 1 of 46 |
+| ... from a contact, flagged / loud | 1 / 0 of 120 | 4 / 3 of 120 | 6 / 5 of 120 | 1 / 0 of 120 |
+| ... from an unknown sender, flagged / loud | 1 / 0 of 60 | 35 / 2 of 60 | 19 / 2 of 60 | 4 / 1 of 60 |
+| Rule-written normals (apart), flagged | 2 of 46 | 2 of 46 | 3 of 46 | 2 of 46 |
 | **Real old UK spam, loud / quiet / none** | 5 / 0 / 27 of 32 | 32 / 0 / 0 of 32 | 32 / 0 / 0 of 32 | 32 / 0 / 0 of 32 |
 | Real old spam labelled suspicious, flagged | 0 of 5 | 5 of 5 | 5 of 5 | 5 of 5 |
 | **Written modern scams, loud / quiet / none** | 18 / 0 / 23 of 41 | 40 / 1 / 0 of 41 | 41 / 0 / 0 of 41 | 41 / 0 / 0 of 41 |
 | Written suspicious, flagged | 1 of 20 | 20 of 20 | 20 of 20 | 19 of 20 |
 | Escalation threads (Hallo Mama etc.), final step loud | 1 of 9 | 9 of 9 | 9 of 9 | 9 of 9 |
-| Harmless threads, no step flagged | 10 of 10 | 9 of 10 | 8 of 10 | 9 of 10 |
+| Harmless threads, no step flagged | 9 of 10 | 8 of 10 | 7 of 10 | 8 of 10 |
 | Spoof threads, genuine none + spoof loud | 4 of 4 | 4 of 4 | 4 of 4 | 4 of 4 |
 | Exact label, all rows (model only, no policy) | 229 of 324 | 265 of 324 | 295 of 324 | 317 of 324 |
 | Time per check | 1.3-1.5 s cold on iPhone (stock, same size) | 1.29-1.47 s cold on iPhone 16 Plus (intent start to label); 1.65 s real SMS to warning posted (f) | 3.4 s median (p95 5.4 s), network incl. | 5.9 s median (p95 42.0 s), network incl. |
@@ -34,7 +34,7 @@ Sender form: v1 is scored with the REAL sender numbers (what the phone does now:
 
 Gemini settings: same system prompt and user turn, structured output restricted to the 5 labels (text/x.enum), temperature 0, each run ONCE over local_test v2, 0 errors. Gemini 3.1 Pro: thinking level low, ~302 prompt + 110 thinking tokens per message, total ~$0.63 for 324 rows (estimate). Gemini 4 Carbon: default thinking, ~379 prompt + 86 thinking tokens per message, mean latency 11.3 s, 7 retries. Gemini latency includes the network round trip.
 
-For reference, real normals flagged / loud under the decision-time policy (policy B + safety rule only, no gate, no contact rule): stock Qwen3-0.6B (untrained) 0 / 0 of 180, trained Qwen3-0.6B v1 (ours) 48 / 5 of 180, Gemini 3.1 Pro (cloud) 26 / 7 of 180, Gemini 4 Carbon (cloud) 4 / 1 of 180. Loud scam counts and escalation threads are identical under both policies for these four columns (the gate turned 0 scam rows untrusted); only quiet notes on normal texts move (for v1 also harmless threads 7 of 10 -> 9 of 10 and rule-written normals 3 of 46 -> 1 of 46).
+For reference, real normals flagged / loud under the decision-time policy (policy B + safety rule only, no gate, no contact rule): stock Qwen3-0.6B (untrained) 0 / 0 of 180, trained Qwen3-0.6B v1 (ours) 48 / 5 of 180, Gemini 3.1 Pro (cloud) 26 / 7 of 180, Gemini 4 Carbon (cloud) 4 / 1 of 180. Loud scam counts and escalation threads are identical under both policies for these four columns (the gate turned 0 scam rows untrusted); only quiet notes on normal texts move (for v1 also harmless threads 7 of 10 -> 8 of 10 and rule-written normals 3 of 46 -> 2 of 46).
 
 Fidelity: real rows are verbatim English UK SMS 2004-2012 (Mishra & Soni 2022, CC BY 4.0); the real scams are mostly old premium-rate prize spam. All German and all impersonation rows are written (not real), to the same label definitions as the system prompt, so they are likely easier for a big model. Rule-written normals are reported apart, never mixed into the real-normal false-alarm count. Unknown-sender real normals: 60 of 180 (every 3rd row, fixed seed).
 
@@ -42,18 +42,18 @@ Fidelity: real rows are verbatim English UK SMS 2004-2012 (Mishra & Soni 2022, C
 
 | Measure (local_test v2, shipping policy) | Qwen3-0.6B v1 | Qwen3-1.7B |
 |---|---|---|
-| Real normals flagged / loud | 37 / 5 of 180 | 34 / 8 of 180 |
-| ... contact / unknown sender flagged | 3 / 34 | 2 / 32 |
+| Real normals flagged / loud | 39 / 5 of 180 | 35 / 8 of 180 |
+| ... contact / unknown sender flagged | 4 / 35 | 3 / 32 |
 | Loud scams (32 real old spam + 41 written) | 72 of 73 | 72 of 73 |
 | Escalation threads final step loud | 9 of 9 | 8 of 9 |
-| Harmless threads never flagged | 9 of 10 | 10 of 10 |
+| Harmless threads never flagged | 8 of 10 | 9 of 10 |
 | Exact label (model only) | 265 of 324 | 266 of 324 |
 | Mac median per message | 136 ms | 327 ms |
 | Q8_0 file | 639 MB | 1834 MB |
 | Phone latency | 1.29-1.47 s cold (f) | not measured (rule already failed) |
 
 Rule fixed in advance (CLAUDE.md section 7): replaces the main student only with >= 3 fewer real-text false alarms, <= 2 fewer loud scam alerts AND under 2 s on the phone. The decision was taken under the decision-time policy (policy B + safety rule, not recomputed on the shipping policy for the decision itself): 52 vs 48 real normals flagged (4 MORE), loud 8 vs 5 -> **keep Qwen3-0.6B** (ml/results/challenger-1.7b-decision.md).
-On the shipping policy (table above) the flagged gap reverses: 1.7B flags 34 vs 37 (3 fewer) because the SAFE contact rule removes its contact-sender quiet notes, but it still has more LOUD false alarms (8 vs 5), misses an escalation thread (8 of 9 vs 9 of 9) and is 2.4x slower on the Mac (phone latency never measured). Slide line (confirmed by Quân): "A 3x larger model (Qwen3-1.7B), same data and config: more loud false alarms (8 vs 5), missed one escalation (8/9), 2.4x slower."
+On the shipping policy (table above) the flagged gap reverses: 1.7B flags 35 vs 39 (4 fewer) because the SAFE contact rule removes its contact-sender quiet notes, but it still has more LOUD false alarms (8 vs 5), misses an escalation thread (8 of 9 vs 9 of 9) and is 2.4x slower on the Mac (phone latency never measured). Safe slide line: "A 3x larger model, same data and config, gave more loud false alarms (8 vs 5 of 180), missed a 'Hallo Mama' escalation and was 2.4x slower."
 
 Fidelity: real rows are verbatim English UK SMS 2004-2012 (Mishra & Soni 2022, CC BY 4.0); the real scams are mostly old premium-rate prize spam. All German and all impersonation rows are written (not real), to the same label definitions as the system prompt, so they are likely easier for a big model. Rule-written normals are reported apart, never mixed into the real-normal false-alarm count.
 
@@ -61,16 +61,16 @@ Fidelity: real rows are verbatim English UK SMS 2004-2012 (Mishra & Soni 2022, C
 
 | Measure | local_test v2: real numbers (slides) | local_test v2: "+44 7700 900000" stand-in (footnote) | fresh_check_v3: real numbers | fresh_check_v3: stand-in |
 |---|---|---|---|---|
-| Real normals flagged | 37 of 180 | 32 of 180 | 24 of 100 | 22 of 100 |
-| ... contact sender flagged | 3 of 120 | 3 of 120 | 5 of 66 | 5 of 66 |
-| ... unknown sender flagged | 34 of 60 | 29 of 60 | 19 of 34 | 17 of 34 |
+| Real normals flagged | 39 of 180 | 34 of 180 | 24 of 100 | 22 of 100 |
+| ... contact sender flagged | 4 of 120 | 4 of 120 | 5 of 66 | 5 of 66 |
+| ... unknown sender flagged | 35 of 60 | 30 of 60 | 19 of 34 | 17 of 34 |
 | Real normals loud | 5 of 180 | 5 of 180 | 5 of 100 | 5 of 100 |
 | ... unknown sender loud | 2 of 60 | 2 of 60 | 0 of 34 | 0 of 34 |
 | Real old UK spam loud | 32 of 32 | 32 of 32 | - | - |
 | Written scams loud | 40 of 41 | 40 of 41 | - | - |
 | Escalation threads final step loud | 9 of 9 | 9 of 9 | - | - |
-| Harmless threads never flagged | 9 of 10 | 10 of 10 | - | - |
-| Rule-written normals flagged | 1 of 46 | 0 of 46 | - | - |
+| Harmless threads never flagged | 8 of 10 | 9 of 10 | - | - |
+| Rule-written normals flagged | 2 of 46 | 1 of 46 | - | - |
 
 Real numbers = what the phone does now (sender_source = title_number: the notification Title carries the number). Stand-in = iOS passes "No Name" and no Title number; the app then gives the model "+44 7700 900000" (v1 was trained on numbers). fresh_check_v3 = 100 unused real normals (66 contact, 34 unknown senders), built blind after the unknown-sender weakness was found, no scam rows.
 
@@ -130,17 +130,17 @@ Expected effect of the gate and contact rule: none on the loud link alerts (the 
 | Measure (local_test v2, shipping policy) | Q8_0 | Q4_K_M |
 |---|---|---|
 | File size | 639 MB | 397 MB |
-| Real normals flagged / loud | 37 / 5 of 180 | 34 / 11 of 180 |
-| ... contact sender flagged / loud | 3 / 3 of 120 | 8 / 8 of 120 |
+| Real normals flagged / loud | 39 / 5 of 180 | 36 / 11 of 180 |
+| ... contact sender flagged / loud | 4 / 3 of 120 | 9 / 8 of 120 |
 | Real old UK spam, loud / quiet / none | 32 / 0 / 0 of 32 | 32 / 0 / 0 of 32 |
 | Written modern scams, loud / quiet / none | 40 / 1 / 0 of 41 | 41 / 0 / 0 of 41 |
 | Escalation threads final step loud | 9 of 9 | 9 of 9 |
-| Harmless threads never flagged | 9 of 10 | 10 of 10 |
+| Harmless threads never flagged | 8 of 10 | 9 of 10 |
 | Exact label (model only) | 265 of 324 | 274 of 324 |
 | Mac median per message | 136 ms | 144 ms |
 | Phone latency / memory | 1.29-1.47 s cold (f) | not measured |
 
-Decision: Q8_0 stays. Q4_K_M flags fewer real normals overall (34 vs 37) but raises LOUD false alarms 5 -> 11 of 180, and loud alarms are the ones that interrupt (same direction under the decision-time policy: 48 vs 41 flagged, loud 5 vs 11). File sizes: decimal MB from `ls models/`.
+Decision: Q8_0 stays. Q4_K_M flags fewer real normals overall (36 vs 39) but raises LOUD false alarms 5 -> 11 of 180, and loud alarms are the ones that interrupt (same direction under the decision-time policy: 48 vs 41 flagged, loud 5 vs 11). File sizes: decimal MB from `ls models/`.
 
 Fidelity: real rows are verbatim English UK SMS 2004-2012 (Mishra & Soni 2022, CC BY 4.0); the real scams are mostly old premium-rate prize spam. All German and all impersonation rows are written (not real), to the same label definitions as the system prompt, so they are likely easier for a big model. Rule-written normals are reported apart, never mixed into the real-normal false-alarm count.
 
