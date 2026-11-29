@@ -51,7 +51,7 @@ struct CheckMessageIntent: AppIntent {
                       "body_head_shape": Self.shape(String(body.prefix(24)))])
         // Contacts probe removed from the background check (proven 19:11); contacts are read only after a self-identification.
         let group = GroupDetection.groupName(app: app, title: title, subtitle: subtitle, sender: sender)
-        return .result(value: await Self.check(app: app, sender: derived.sender, body: body, group: group))
+        return .result(value: await Self.check(app: app, sender: derived.sender, body: PreFilter.strippingTranslationLabel(body), group: group))
     }
 
     /// pre-filter -> history -> prompt -> model -> signals -> policy -> history update -> notification.

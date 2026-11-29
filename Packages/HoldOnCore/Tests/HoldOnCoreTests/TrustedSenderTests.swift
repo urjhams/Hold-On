@@ -49,3 +49,14 @@ import Testing
         #expect(lvl(.phishing, bill, trusted: store.contains(app: "Messages", sender: vodafone)).0 == .loud)
     }
 }
+
+/// iOS live translation: the "Translated:" label is not part of the message.
+@Suite struct TranslationLabelTests {
+    @Test func stripsLabelOnly() {
+        #expect(PreFilter.strippingTranslationLabel("Translated: Your bill of €39.99 is due.") == "Your bill of €39.99 is due.")
+        #expect(PreFilter.strippingTranslationLabel("Übersetzt:\nDeine Rechnung ist fällig.") == "Deine Rechnung ist fällig.")
+        #expect(PreFilter.strippingTranslationLabel("I translated: the doc is ready") == "I translated: the doc is ready")
+        #expect(PreFilter.strippingTranslationLabel("Hallo Mama") == "Hallo Mama")
+        #expect(PreFilter.strippingTranslationLabel("Translated:") == "")    // empty -> PreFilter skips it
+    }
+}
