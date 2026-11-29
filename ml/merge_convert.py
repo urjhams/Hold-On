@@ -111,6 +111,19 @@ def check_adapter_files(adapter_root):
         raise Refused("model archive has no adapter_model.safetensors")
 
 
+def select_adapter(adapter_root):
+    """The directory handed to PEFT must itself hold adapter_model.safetensors and no pickle-capable weights, so
+    the legacy adapter_model.bin loader can never be reached, whatever else the archive contains."""
+    for cfg in sorted(adapter_root.rglob("adapter_config.json")):
+        d = cfg.parent
+        if not (d / "adapter_model.safetensors").is_file():
+            raise Refused(f"adapter dir {d.relative_to(adapter_root)} has no adapter_model.safetensors")
+        if any(p.is_file() and p.suffix.lower() in PICKLE_SUFFIXES for p in d.iterdir()):
+            raise Refused(f"pickle-capable files in adapter dir {d.relative_to(adapter_root)}")
+        return d
+    raise Refused("model archive has no adapter_config.json")
+
+
 def unpinned(pins, rel_dir, suffixes, root=CACHE, recursive=False):
     """Files in root/rel_dir with a loadable suffix that ml/artifacts.sha256 does not pin."""
     d = root / rel_dir
@@ -127,8 +140,9 @@ def base_prefix(base, root=CACHE):
     return rel.as_posix().rstrip("/") + "/"
 
 
-def safe_extract(tar_path, dest):
-    """Preflight then extract an untrusted tar: regular files and dirs only, relative paths, count/size budgets."""
+def safe_extract(tar_path, dest, refuse_suffixes=()):
+    """Preflight then extract an untrusted tar: regular files and dirs only, relative paths, count/size budgets;
+    members whose suffix is in refuse_suffixes are refused before anything is written to disk."""
     if tar_path.stat().st_size > MAX_TAR_BYTES:
         raise Refused(f"{tar_path.name} larger than {MAX_TAR_BYTES} bytes")
     members, total = [], 0
@@ -141,6 +155,8 @@ def safe_extract(tar_path, dest):
                 raise Refused(f"unsafe member path in {tar_path.name}")
             if not (m.isfile() or m.isdir()):
                 raise Refused(f"link or special member in {tar_path.name}")
+            if m.isfile() and name.suffix.lower() in refuse_suffixes:
+                raise Refused(f"pickle-capable member {m.name!r} in {tar_path.name}")
             if m.size > MAX_MEMBER_BYTES:
                 raise Refused(f"member larger than {MAX_MEMBER_BYTES} bytes in {tar_path.name}")
             total += m.size
@@ -227,6 +243,21 @@ def self_test():
             pass
         (a / "adapter_model.bin").unlink(); (a / "adapter_model.safetensors").write_bytes(b"")
         check_adapter_files(a)
+        (a / "adapter_config.json").write_text("{}")
+        if select_adapter(a) != a:
+            raise RuntimeError("self-test failed: select_adapter")
+        legacy = mk("legacy.tar", [("x/adapter_config.json", b"{}", tarfile.REGTYPE), ("x/adapter_model.BIN", b"\x80\x04", tarfile.REGTYPE)])
+        try:
+            safe_extract(legacy, d / "legacy", refuse_suffixes=PICKLE_SUFFIXES); raise RuntimeError("self-test failed: accepted legacy .bin member")
+        except Refused:
+            if (d / "legacy").exists() or (d / "legacy.partial").exists():
+                raise RuntimeError("self-test failed: legacy archive was extracted")
+        (d / "b/x").mkdir(parents=True); (d / "b/x/adapter_config.json").write_text("{}")  # config dir without safetensors
+        (d / "b/adapter_model.safetensors").write_bytes(b"")
+        try:
+            select_adapter(d / "b"); raise RuntimeError("self-test failed: select_adapter accepted a dir without weights")
+        except Refused:
+            pass
     shutil.rmtree(ROOT / "out" / ".stage", ignore_errors=True)
     real = load_pins()
     for prefix in ("models/qwen3-0.6b-hf/", "models/qwen3-1.7b-hf/", *CONVERTER, *QUANTIZER):
@@ -272,12 +303,12 @@ def main():
     if sha256(tar_stage) != tar_sha:
         raise Refused(f"{tar.name} changed while it was being staged")
     ext = tar_stage.parent / "extracted"
-    n, size = safe_extract(tar_stage, ext)
+    n, size = safe_extract(tar_stage, ext, refuse_suffixes=PICKLE_SUFFIXES)
     print(f"extracted {n} members, {size} bytes", flush=True)
     check_adapter_files(ext)
+    adapter = select_adapter(ext)
     shutil.rmtree(out / "extracted", ignore_errors=True)
     shutil.copytree(ext, out / "extracted")  # reference copy (model_client.py); never loaded from
-    adapter = next(p.parent for p in ext.rglob("adapter_config.json"))
     cfg = json.loads((adapter / "adapter_config.json").read_text())
     print("adapter:", adapter.relative_to(ext), "base in adapter:", cfg.get("base_model_name_or_path"), "r:", cfg.get("r"), "targets:", cfg.get("target_modules"))
     prov["adapter_base_model_name_or_path"] = cfg.get("base_model_name_or_path")
