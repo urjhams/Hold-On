@@ -101,3 +101,17 @@ import Testing
                                                state: SenderState(), contactNeedsSignal: true).level == .none)
     }
 }
+
+/// Aikido round 3: a guessed (untrusted) "normal" label never hides a deterministic signal.
+@Suite struct UntrustedSignalTests {
+    @Test func untrustedNormalWithSignalIsAtLeastQuiet() {
+        let vi = "Con gửi mẹ 200 € nhé"   // not German / English: the model label is a guess
+        let stranger = SignalExtractor.extract(body: vi, sender: "+44 7700 900123")
+        #expect(AlertPolicy.level(label: .normal, signals: stranger, modelTrusted: false, contactNeedsSignal: true).0 == .quiet)
+        let contact = SignalExtractor.extract(body: vi, sender: "Minh")
+        #expect(AlertPolicy.level(label: .normal, signals: contact, modelTrusted: false, contactNeedsSignal: true).0 == .quiet)
+        // No signal: still no alert ("Mi h via").
+        #expect(AlertPolicy.level(label: .normal, signals: SignalExtractor.extract(body: "Mi h via", sender: "Minh"),
+                                  modelTrusted: false, contactNeedsSignal: true).0 == .none)
+    }
+}
