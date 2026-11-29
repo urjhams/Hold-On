@@ -113,13 +113,14 @@ struct DetailScreen: View {
     let id: String
     @State private var detail: DKConversationDetail?
     @State private var trust: DKTrust?
+    @State private var fromNeedsLook = false
 
     var body: some View {
         Group {
-            if let detail { DKConversationDetailView(detail: detail, trust: trust) }
+            if let detail { DKConversationDetailView(detail: detail, trust: trust, fromNeedsLook: fromNeedsLook) }
             else { ProgressView() }
         }
-        .task { detail = await Self.build(id); trust = Self.trustOffer(id) }
+        .task { fromNeedsLook = DKEntranceMemory.takeNeedsLook(id); detail = await Self.build(id); trust = Self.trustOffer(id) }
     }
 
     /// "Trust this sender": only for the exact app + sender key, never for impersonation, groups or "No Name" / "Maybe: …".

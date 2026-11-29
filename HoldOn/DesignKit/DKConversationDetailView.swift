@@ -34,12 +34,17 @@ struct DKConversationDetailView: View {
     @State private var confirmTrust = false
     @State private var trustedNow = false
 
-    init(detail: DKConversationDetail, onCall: ((String) -> Void)? = nil, trust: DKTrust? = nil) {
+    /// true = opened from "Needs a look": the entrance plays every time (loud and quiet). nil = first open of a loud warning only.
+    private let fromNeedsLook: Bool
+
+    init(detail: DKConversationDetail, onCall: ((String) -> Void)? = nil, trust: DKTrust? = nil, fromNeedsLook: Bool = false) {
         self.detail = detail
         self.onCall = onCall
         self.trust = trust
-        // Decided before the first frame so the reasons start hidden instead of flashing (only a first-open loud warning).
-        let plays = detail.status.normalised.level == .loud && !DKEntranceMemory.hasPlayed(Self.key(detail))
+        self.fromNeedsLook = fromNeedsLook
+        // Decided before the first frame so the reasons start hidden instead of flashing.
+        let lvl = detail.status.normalised.level
+        let plays = fromNeedsLook ? lvl > .none : lvl == .loud && !DKEntranceMemory.hasPlayed(Self.key(detail))
         _revealed = State(initialValue: !plays)
         _timelineMarked = State(initialValue: !plays)
         _armed = State(initialValue: plays)
@@ -75,9 +80,9 @@ struct DKConversationDetailView: View {
     }
 
     private func entrance() async {
-        guard armed, DKEntranceMemory.firstOpen(entranceKey) else { return }
+        guard armed, DKEntranceMemory.firstOpen(entranceKey) || fromNeedsLook else { return }
         verdictFocused = true
-        hapticTick += 1
+        if detail.status.normalised.level == .loud { hapticTick += 1 }   // a quiet note moves, but does not buzz
         if reduceMotion {   // Reduce Motion: no motion, everything drawn at once; the haptic stays.
             revealed = true; timelineMarked = true; armed = false
             return
@@ -379,6 +384,10 @@ struct DKRise: ViewModifier {
 /// Remembers which warnings already played their entrance (haptic + motion only on the first open).
 enum DKEntranceMemory {
     private static let key = "dk.entrance.played"
+    /// Row ids tapped in "Needs a look": their detail plays the entrance (once per tap; the row then moves to its day).
+    @MainActor private static var fromNeedsLook: Set<String> = []
+    @MainActor static func armNeedsLook(_ rowID: String) { fromNeedsLook.insert(rowID) }
+    @MainActor static func takeNeedsLook(_ rowID: String) -> Bool { fromNeedsLook.remove(rowID) != nil }
     static func hasPlayed(_ id: String) -> Bool {
         if ProcessInfo.processInfo.arguments.contains("-dkReplayEntrance") { return false }   // demo / screenshots
         return (UserDefaults.standard.stringArray(forKey: key) ?? []).contains(id)
