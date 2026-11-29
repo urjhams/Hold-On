@@ -7,7 +7,7 @@ merging, llama.cpp converter before conversion, llama-quantize before quantizing
 downloaded model.tar is treated as untrusted: its SHA-256 goes to out/<name>/provenance.json (and must match on
 later runs), and it is extracted member by member under count / size limits (regular files and dirs only).
 Self-test: python ml/merge_convert.py --self-test"""
-import hashlib, json, shutil, subprocess, sys, tarfile, time
+import hashlib, json, os, shutil, subprocess, sys, tarfile, tempfile, time
 from pathlib import Path, PurePosixPath
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -20,6 +20,8 @@ MAX_TAR_BYTES = 1 << 30      # 1 GiB on disk
 MAX_MEMBERS = 256
 MAX_MEMBER_BYTES = 512 << 20  # 512 MiB per file
 MAX_TOTAL_BYTES = 1 << 30     # 1 GiB expanded
+# Adapter archive: weights only as safetensors; pickle-capable formats are refused before anything is loaded (Aikido).
+PICKLE_SUFFIXES = {".bin", ".pt", ".pth", ".pkl", ".pickle", ".ckpt", ".npy", ".npz", ".joblib"}
 # files a from_pretrained() of the base dir could load: all must be pinned
 LOADABLE = {".safetensors", ".bin", ".pt", ".pth", ".json", ".py", ".txt", ".jinja", ".model", ".gguf"}
 
@@ -65,6 +67,48 @@ def verify(pins, prefixes, root=CACHE):
             raise Refused(f"SHA-256 mismatch: {rel}")
     print(f"verified {len(entries)} pinned files under {', '.join(prefixes)}", flush=True)
     return entries
+
+
+def private_dir(tag):
+    """A fresh 0700 directory owned by us: staged copies live here, out of reach of other users and processes."""
+    base = ROOT / "out" / ".stage"
+    base.mkdir(parents=True, exist_ok=True)
+    return Path(tempfile.mkdtemp(prefix=tag + "-", dir=base))
+
+
+def clone(src, dst):
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    if subprocess.run(["cp", "-c", "-p", str(src), str(dst)], capture_output=True).returncode != 0:  # APFS clone, else copy
+        shutil.copy2(src, dst)
+
+
+def stage(pins, prefixes, root=CACHE, tag="stage"):
+    """Copy every pinned file under the prefixes into a private dir, THEN hash the copies; later steps use only the
+    copies, so the verified bytes are the bytes used (Aikido: no check-then-use race on the shared cache).
+    Returns (stage_root, {rel: sha256}); stage_root mirrors root's layout."""
+    entries = {r: d for r, d in pins.items() if r.startswith(tuple(prefixes))}
+    if not entries:
+        raise Refused(f"no SHA-256 pins for {prefixes} in {PINS_FILE.name}")
+    dst_root = private_dir(tag)
+    for rel, want in sorted(entries.items()):
+        src = root / rel
+        if not src.is_file():
+            raise Refused(f"pinned file missing: {rel}")
+        dst = dst_root / rel
+        clone(src, dst)
+        if sha256(dst) != want:
+            raise Refused(f"SHA-256 mismatch: {rel}")
+    print(f"staged and verified {len(entries)} pinned files under {', '.join(prefixes)}", flush=True)
+    return dst_root, entries
+
+
+def check_adapter_files(adapter_root):
+    """Only safetensors weights may load: refuse pickle-capable files and require adapter_model.safetensors."""
+    bad = sorted(str(p.relative_to(adapter_root)) for p in adapter_root.rglob("*") if p.is_file() and p.suffix.lower() in PICKLE_SUFFIXES)
+    if bad:
+        raise Refused(f"pickle-capable files in the model archive: {bad}")
+    if not any(adapter_root.rglob("adapter_model.safetensors")):
+        raise Refused("model archive has no adapter_model.safetensors")
 
 
 def unpinned(pins, rel_dir, suffixes, root=CACHE, recursive=False):
@@ -165,6 +209,25 @@ def self_test():
             raise RuntimeError('self-test failed: unpinned(pins, "m", LOADABLE, root=d) == ["m/extra.safetenso')
         if not (base_prefix(d / "m", root=d) == "m/"):
             raise RuntimeError('self-test failed: base_prefix(d / "m", root=d) == "m/"')
+        # staged copies: a changed source is refused, and the staged copy is what later steps use
+        (d / "m/config.json").write_text("{}")
+        sroot, _ = stage(pins, ("m/",), root=d, tag="selftest")
+        if (sroot / "m/config.json").read_text() != "{}":
+            raise RuntimeError("self-test failed: staged copy")
+        (d / "m/config.json").write_text('{"evil": 1}')
+        try:
+            stage(pins, ("m/",), root=d, tag="selftest"); raise RuntimeError("self-test failed: stage accepted a changed file")
+        except Refused:
+            pass
+        # adapter archives: pickle-capable weights refused, safetensors required
+        a = d / "adapter"; a.mkdir(); (a / "adapter_model.bin").write_bytes(b"\x80\x04")
+        try:
+            check_adapter_files(a); raise RuntimeError("self-test failed: accepted adapter_model.bin")
+        except Refused:
+            pass
+        (a / "adapter_model.bin").unlink(); (a / "adapter_model.safetensors").write_bytes(b"")
+        check_adapter_files(a)
+    shutil.rmtree(ROOT / "out" / ".stage", ignore_errors=True)
     real = load_pins()
     for prefix in ("models/qwen3-0.6b-hf/", "models/qwen3-1.7b-hf/", *CONVERTER, *QUANTIZER):
         if not (any(r.startswith(prefix) for r in real)):
@@ -203,13 +266,20 @@ def main():
     prov.setdefault("first_recorded", time.strftime("%Y-%m-%dT%H:%M:%S%z"))
     write_provenance(prov_path, prov)  # gitignored (out/); holds the distil ID, never commit it
 
-    ext = out / "extracted"
-    if not ext.exists():
-        n, size = safe_extract(tar, ext)
-        print(f"extracted {n} members, {size} bytes", flush=True)
+    # Stage the archive privately, verify the staged copy against the hash recorded above, extract from that copy only.
+    tar_stage = private_dir("tar") / tar.name
+    clone(tar, tar_stage)
+    if sha256(tar_stage) != tar_sha:
+        raise Refused(f"{tar.name} changed while it was being staged")
+    ext = tar_stage.parent / "extracted"
+    n, size = safe_extract(tar_stage, ext)
+    print(f"extracted {n} members, {size} bytes", flush=True)
+    check_adapter_files(ext)
+    shutil.rmtree(out / "extracted", ignore_errors=True)
+    shutil.copytree(ext, out / "extracted")  # reference copy (model_client.py); never loaded from
     adapter = next(p.parent for p in ext.rglob("adapter_config.json"))
     cfg = json.loads((adapter / "adapter_config.json").read_text())
-    print("adapter:", adapter.relative_to(out), "base in adapter:", cfg.get("base_model_name_or_path"), "r:", cfg.get("r"), "targets:", cfg.get("target_modules"))
+    print("adapter:", adapter.relative_to(ext), "base in adapter:", cfg.get("base_model_name_or_path"), "r:", cfg.get("r"), "targets:", cfg.get("target_modules"))
     prov["adapter_base_model_name_or_path"] = cfg.get("base_model_name_or_path")
 
     merged = out / "merged-hf"
@@ -217,12 +287,12 @@ def main():
         extra = unpinned(pins, bprefix, LOADABLE)
         if extra:
             raise Refused(f"unpinned loadable files in base dir: {extra}")
-        prov["base_model_sha256"] = verify(pins, (bprefix,))
+        base_stage, prov["base_model_sha256"] = stage(pins, (bprefix,), tag="base")
         import torch
         from peft import PeftModel
         from transformers import AutoModelForCausalLM, AutoTokenizer
-        model = AutoModelForCausalLM.from_pretrained(base, torch_dtype=torch.bfloat16)
-        model = PeftModel.from_pretrained(model, adapter).merge_and_unload()
+        model = AutoModelForCausalLM.from_pretrained(base_stage / bprefix, torch_dtype=torch.bfloat16, use_safetensors=True)
+        model = PeftModel.from_pretrained(model, adapter, use_safetensors=True).merge_and_unload()
         model.save_pretrained(merged, safe_serialization=True)
         AutoTokenizer.from_pretrained(adapter).save_pretrained(merged)  # adapter's tokenizer + chat template
         for f in ("chat_template.jinja",):
@@ -236,20 +306,30 @@ def main():
             unpinned(pins, "llama.cpp-src-b12728/gguf-py/gguf", {".py"}, recursive=True)
         if extra:
             raise Refused(f"unpinned converter modules: {extra}")
-        prov["converter_files_verified"] = len(verify(pins, CONVERTER))
-        run(sys.executable, CACHE / "llama.cpp-src-b12728/convert_hf_to_gguf.py", merged, "--outtype", "f16", "--outfile", f16)
+        conv_stage, conv = stage(pins, CONVERTER, tag="converter")
+        prov["converter_files_verified"] = len(conv)
+        run(sys.executable, conv_stage / "llama.cpp-src-b12728/convert_hf_to_gguf.py", merged, "--outtype", "f16", "--outfile", f16)
     q8 = ROOT / "models" / f"{name}-Q8_0.gguf"
     q4 = ROOT / "models" / f"{name}-Q4_K_M.gguf"
-    quant = CACHE / "llama.cpp-bin-b12728-macos-arm64/llama-quantize"
+    # Cached outputs from an earlier run are reused only if they still match the hashes recorded then.
+    for p in (f16, q8, q4):
+        rec = prov.get("outputs", {}).get(p.name)
+        if p.exists() and rec and sha256(p) != rec:
+            raise Refused(f"cached {p.name} differs from the hash recorded in provenance.json")
+    quant = None
     if not q8.exists() or (not q4.exists() and not q8_only):
-        prov["quantizer_files_verified"] = len(verify(pins, QUANTIZER))
+        q_stage, qv = stage(pins, QUANTIZER, tag="quantizer")
+        prov["quantizer_files_verified"] = len(qv)
+        quant = q_stage / "llama.cpp-bin-b12728-macos-arm64/llama-quantize"
+        os.chmod(quant, 0o700)
     if not q8.exists():
         run(quant, f16, q8, "Q8_0")
     if not q4.exists() and not q8_only:
         run(quant, f16, q4, "Q4_K_M")
     prov["outputs"] = {p.name: sha256(p) for p in (f16, q8, q4) if p.exists()}
     write_provenance(prov_path, prov)
-    mc = next(ext.rglob("model_client.py"), None)
+    shutil.rmtree(ROOT / "out" / ".stage", ignore_errors=True)  # staged copies are single-use
+    mc = next((out / "extracted").rglob("model_client.py"), None)
     print(json.dumps({"q8": str(q8), "q8_mb": round(q8.stat().st_size / 1e6), "q4": str(q4) if q4.exists() else None, "model_client": str(mc) if mc else None, "provenance": str(prov_path)}))
 
 
