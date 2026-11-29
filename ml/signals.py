@@ -6,7 +6,7 @@ from pathlib import Path
 RULES_PATH = Path(__file__).resolve().parent.parent / "Packages/HoldOnCore/Sources/HoldOnCore/Resources/risky_link_rules.json"
 RULES = json.loads(RULES_PATH.read_text())
 
-LINK = re.compile(r"(?<![\w@.-])(?:(https?)://)?(?:([^\s/@]+)@)?((?:[^\W_](?:(?:[^\W_]|-){0,61}[^\W_])?\.)+[a-z]{2,24}|\d{1,3}(?:\.\d{1,3}){3})(?::\d{2,5})?(/[^\s]*)?", re.I)
+LINK = re.compile(r"(?<![\w@.-])(?:(https?)://)?(?:([^\s/@]+)@)?((?:[^\W_](?:(?:[^\W_]|-){0,61}[^\W_])?\.)+[a-z]{2,24}|\d{1,3}(?:\.\d{1,3}){3}|\[[0-9a-f:.]{2,45}\])(?::\d{2,5})?(/[^\s]*)?", re.I)
 IP = re.compile(r"^\d{1,3}(\.\d{1,3}){3}$")
 MONEY = re.compile(r"(?:[€£$]\s?\d[\d.,]*|\b(?:eur|usd|gbp)\s?\d[\d.,]*|\d[\d.,]*\s?(?:€|eur\b|euros?\b|£|gbp\b|usd\b|dollars?\b|pounds?\b)|\b(?:überweis\w*|echtzeitüberweisung|vorstrecken|leihen|geld schicken|geld senden|bank ?transfer|wire (?:me|the|money)|send (?:me )?(?:the )?money|venmo|zelle|cash ?app|paypal freunde|iban)\b)", re.I)
 GIFT = re.compile(r"\b(?:gift ?cards?|giftcards?|vouchers?|gutscheine?\w*|geschenkkarten?|google[- ]play(?:[- ]karten?| cards?)?|apple[- ](?:gift ?cards?|karten?|geschenkkarten?)|itunes|steam[- ]?(?:cards?|karten?)|paysafe ?card|amazon[- ](?:gutschein\w*|gift ?cards?|vouchers?))\b", re.I)
@@ -85,7 +85,10 @@ def links(body, rules=RULES):
         if userinfo and not scheme and not userinfo.lower().startswith("www.") \
                 and userinfo.lower().split(".")[-1] not in rules["extra_tlds"]:
             continue  # an email address, not the userinfo trick
-        is_ip = bool(IP.match(host))
+        is_v6 = host.startswith("[") and ":" in host  # bracketed IPv6 literal (Aikido)
+        if is_v6:
+            host = host[1:-1]
+        is_ip = is_v6 or bool(IP.match(host))
         tld = host.split(".")[-1]
         bare = not scheme and not userinfo and not path and not host.startswith("www.")
         raw_tld = (m.group(3) or "").split(".")[-1]
@@ -109,7 +112,7 @@ INVISIBLE = {*range(0x200B, 0x2010), *range(0x202A, 0x202F), *range(0x2060, 0x20
 
 
 def canonical(s):
-    return unicodedata.normalize("NFKC", "".join(ch for ch in s if ord(ch) not in INVISIBLE))
+    return unicodedata.normalize("NFKC", "".join(ch for ch in s if ord(ch) not in INVISIBLE and unicodedata.category(ch) != "Cf"))
 
 
 def extract(body, sender, rules=RULES):

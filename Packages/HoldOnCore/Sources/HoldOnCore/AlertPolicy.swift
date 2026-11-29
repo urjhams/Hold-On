@@ -43,13 +43,14 @@ public enum AlertPolicy {
         return Decision(level: level, reason: level == .none ? .groupNoModel : .groupLinkRule, post: level > state.level, quote: nil)
     }
 
-    /// `trustedSender`: the user marked this exact app + sender key as genuine. Risky link or a request for codes, passwords or
-    /// card data -> LOUD, always. Otherwise model-only alerts are capped: scam label -> quiet note, anything else -> no alert.
+    /// `trustedSender`: the user marked this exact app + sender key as genuine. Risky link, gift cards or a request for codes,
+    /// passwords or card data -> LOUD, always. Otherwise model-only alerts are capped: scam label -> quiet note, anything else -> no alert.
     public static func level(label: Label, signals: Signals, modelTrusted: Bool = true, contactNeedsSignal: Bool = false,
                              trustedSender: Bool) -> (AlertLevel, Reason) {
         let r = level(label: label, signals: signals, modelTrusted: modelTrusted, contactNeedsSignal: contactNeedsSignal)
         guard trustedSender else { return r }
-        if signals.hasRiskyLink || signals.codeRequest || signals.personalData { return (.loud, .trustedHardSignal) }
+        // Gift cards too (Aikido): no genuine company or contact asks for gift cards by message.
+        if signals.hasRiskyLink || signals.codeRequest || signals.personalData || signals.giftCard { return (.loud, .trustedHardSignal) }
         let cap: AlertLevel = label.isScam ? .quiet : .none
         return r.0 <= cap ? r : (cap, .trustedSender)
     }
@@ -82,6 +83,13 @@ public enum AlertPolicy {
     /// Message too long for the model context (Aikido: oversized input failed open to "normal"). Never "normal": handled
     /// like an untrusted gate result with a `suspicious` guess. Unknown sender -> quiet note (loud only by the safety rule or
     /// money / gift card); saved contact -> no alert unless a deterministic signal fires.
+    /// Model unavailable or failed (Aikido: a synthetic "normal" must not count as a trusted result): same as too long.
+    public static func decideWithoutModel(signals: Signals, body: String, state: SenderState, sharedSender: Bool = false,
+                                          contactNeedsSignal: Bool = false, trustedSender: Bool = false) -> Decision {
+        decideTooLong(signals: signals, body: body, state: state, sharedSender: sharedSender,
+                      contactNeedsSignal: contactNeedsSignal, trustedSender: trustedSender)
+    }
+
     public static func decideTooLong(signals: Signals, body: String, state: SenderState, sharedSender: Bool = false,
                                      contactNeedsSignal: Bool = false, trustedSender: Bool = false) -> Decision {
         decide(label: .suspicious, signals: signals, body: body, state: state, sharedSender: sharedSender,

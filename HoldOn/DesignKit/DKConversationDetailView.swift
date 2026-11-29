@@ -186,8 +186,8 @@ struct DKConversationDetailView: View {
             .confirmationDialog(tr("Trust this sender?", "Diesem Absender vertrauen?"), isPresented: $confirmTrust, titleVisibility: .visible) {
                 Button(tr("Trust this sender", "Absender vertrauen")) { t.onTrust(); trustedNow = true }
             } message: {
-                Text(tr("Scammers can fake company names. Hold On will still warn about risky links and requests for codes or passwords from this sender.",
-                        "Betrüger können Firmennamen fälschen. Hold On warnt weiter vor riskanten Links und Fragen nach Codes oder Passwörtern von diesem Absender."))
+                Text(tr("Scammers can fake company names. Hold On will still warn about risky links, gift cards and requests for codes or passwords from this sender.",
+                        "Betrüger können Firmennamen fälschen. Hold On warnt weiter vor riskanten Links, Gutscheinkarten und Fragen nach Codes oder Passwörtern von diesem Absender."))
             }
         }
     }

@@ -183,10 +183,14 @@ struct CheckMessageIntent: AppIntent {
     /// The deterministic safety rule is a second line of defence: it still runs when the model cannot (CLAUDE.md §6, §11).
     private static func safetyRuleOnly(app: String, sender: String, body: String, signals: Signals, state: SenderState, now: Date,
                                        claim: ContactClaim? = nil, gate: ConfidenceGate.Result? = nil) async {
-        let d = AlertPolicy.decide(label: .normal, signals: signals, body: body, state: state, sharedSender: SignalExtractor.isPlaceholder(sender))
+        // No model result: never a trusted "normal" (Aikido). Same conservative path as a too-long message.
+        let d = AlertPolicy.decideWithoutModel(signals: signals, body: body, state: state, sharedSender: SignalExtractor.isPlaceholder(sender),
+                                               contactNeedsSignal: contactNeedsSignal, trustedSender: trust.contains(app: app, sender: sender))
         try? await history.record(app: app, sender: sender, body: body, level: d.level, now: now)
         RunLog.write(["event": "fallback", "source": "intent", "level": "\(d.level)", "reason": d.reason.rawValue, "posted": "\(d.post)"])
-        await finish(d: d, label: .normal, signals: signals, gate: gate, claim: claim, app: app, sender: sender, body: body, failed: true)
+        var unjudged = gate ?? ConfidenceGate.assess(body)
+        unjudged.trusted = false
+        await finish(d: d, label: .suspicious, signals: signals, gate: unjudged, claim: claim, app: app, sender: sender, body: body, failed: true)
     }
 
     /// Results-list entry for every checked message + the notification (DesignKit copy) when the level rose.

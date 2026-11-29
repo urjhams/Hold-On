@@ -68,7 +68,9 @@ public enum SignalExtractor {
     /// fullwidth or styled letters as plain ones. Used for signals and links only (the model input stays as received).
     static let invisible: Set<UInt32> = Set(Array(0x200B...0x200F) + Array(0x202A...0x202E) + Array(0x2060...0x2064) + [0xFEFF])
     public static func canonical(_ s: String) -> String {
-        String(String.UnicodeScalarView(s.unicodeScalars.filter { !invisible.contains($0.value) })).precomposedStringWithCompatibilityMapping
+        // Every format character (general category Cf: bidi, zero-width, tags, ...) plus the listed ones (Aikido).
+        String(String.UnicodeScalarView(s.unicodeScalars.filter { !invisible.contains($0.value) && $0.properties.generalCategory != .format }))
+            .precomposedStringWithCompatibilityMapping
     }
 
     public static func extract(body raw: String, sender: String, rules: LinkRules = .shared) -> Signals {
@@ -134,7 +136,7 @@ public enum SignalExtractor {
     // host.tld[/path], optional scheme and userinfo ("www.fedex.com@servicece.co" -> real host after "@"), or a bare IP.
     // Lookbehind uses an explicit class (letters, digits, _) so ICU and Python agree (ICU's \w also covers marks like U+FE0F).
     // Host labels allow Unicode letters (IDN look-alikes). With a scheme, any userinfo counts; without one, emails are filtered below.
-    static let linkPattern = #"(?<![\p{L}\p{N}_@.-])(?:(https?)://)?(?:([^\s/@]+)@)?((?:[\p{L}\p{N}](?:[\p{L}\p{N}-]{0,61}[\p{L}\p{N}])?\.)+[a-z]{2,24}|\d{1,3}(?:\.\d{1,3}){3})(?::\d{2,5})?(/[^\s]*)?"#
+    static let linkPattern = #"(?<![\p{L}\p{N}_@.-])(?:(https?)://)?(?:([^\s/@]+)@)?((?:[\p{L}\p{N}](?:[\p{L}\p{N}-]{0,61}[\p{L}\p{N}])?\.)+[a-z]{2,24}|\d{1,3}(?:\.\d{1,3}){3}|\[[0-9a-f:.]{2,45}\])(?::\d{2,5})?(/[^\s]*)?"#
 
     public static func links(in body: String, rules: LinkRules = .shared) -> [LinkHit] {
         guard let re = try? NSRegularExpression(pattern: linkPattern, options: [.caseInsensitive]) else { return [] }
@@ -146,8 +148,10 @@ public enum SignalExtractor {
             // "name@domain" without a scheme is an email unless the part before "@" looks like a domain (www.brand.com@...).
             if let u = userinfo, scheme == nil, !u.lowercased().hasPrefix("www."),
                !rules.extra_tlds.contains(String(u.lowercased().split(separator: ".").last ?? "")) { continue }
-            let host = (g(3) ?? "").lowercased().trimmingCharacters(in: CharacterSet(charactersIn: "."))
-            let isIP = host.range(of: #"^\d{1,3}(\.\d{1,3}){3}$"#, options: .regularExpression) != nil
+            let rawHost = (g(3) ?? "").lowercased().trimmingCharacters(in: CharacterSet(charactersIn: "."))
+            let isV6 = rawHost.hasPrefix("[") && rawHost.contains(":")   // bracketed IPv6 literal (Aikido)
+            let host = isV6 ? String(rawHost.dropFirst().dropLast()) : rawHost
+            let isIP = isV6 || host.range(of: #"^\d{1,3}(\.\d{1,3}){3}$"#, options: .regularExpression) != nil
             let tld = host.split(separator: ".").last.map(String.init) ?? ""
             let bare = scheme == nil && userinfo == nil && path == nil && !host.hasPrefix("www.")
             // "Bin gleich da.Top!": a sentence start glued to a word is not a link.
