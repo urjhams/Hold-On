@@ -60,12 +60,19 @@ public enum AlertPolicy {
         if !modelTrusted && signals.senderIsUnknown {
             // The gate only ever lowers: a guessed scam label is capped to quiet unless money / gift card backs it.
             let b = policyB(label: label, signals: signals)
+            // A guessed "normal" never hides a deterministic signal (Aikido): at least a quiet note.
+            if b.0 == .none && signals.deterministic { return (.quiet, .untrustedCapped) }
             guard b.0 == .loud, b.1 == .scamLabel else { return b }
             return signals.money || signals.giftCard ? (.loud, .untrustedStrongSignal) : (.quiet, .untrustedCapped)
         }
         if signals.senderKind == .contact && !signals.deterministic {
             if !modelTrusted { return (.none, .untrustedNoSignal) }
             if contactNeedsSignal && label == .suspicious { return (.none, .contactNoSignal) }
+        }
+        if signals.senderKind == .contact && signals.deterministic && !modelTrusted {
+            // A guessed "normal" never hides a deterministic signal (Aikido): at least a quiet note.
+            let b = policyB(label: label, signals: signals)
+            return b.0 == .none ? (.quiet, .untrustedCapped) : b
         }
         return policyB(label: label, signals: signals)
     }

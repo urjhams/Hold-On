@@ -140,6 +140,8 @@ def level(label, s, trusted=True, contact_needs_signal=False):
     if not trusted and s["sender_unknown"]:
         # The gate only ever lowers: a guessed scam label is capped to quiet unless money / gift card backs it.
         b = _policy_b(label, s)
+        if b[0] == "none" and deterministic(s):
+            return "quiet", "untrusted_capped"  # a guessed "normal" never hides a deterministic signal (Aikido)
         if b != ("loud", "scam_label"):
             return b
         return ("loud", "untrusted_strong_signal") if s["money"] or s["gift_card"] else ("quiet", "untrusted_capped")
@@ -148,6 +150,9 @@ def level(label, s, trusted=True, contact_needs_signal=False):
             return "none", "untrusted_no_signal"
         if contact_needs_signal and label == "suspicious":
             return "none", "contact_no_signal"
+    if s["sender_kind"] == "contact" and deterministic(s) and not trusted:
+        b = _policy_b(label, s)
+        return ("quiet", "untrusted_capped") if b[0] == "none" else b  # Aikido: signals count when the label is a guess
     return _policy_b(label, s)
 
 

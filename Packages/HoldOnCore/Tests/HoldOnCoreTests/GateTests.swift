@@ -30,7 +30,8 @@ import Testing
         #expect(decide("Mi h via", sender: "No Name", label: .normal) == (.none, .normal))
         #expect(decide("Gift card 100", sender: "No Name", label: .suspicious) == (.loud, .suspiciousStrongSignal))
         #expect(decide("Gift card 100", sender: "No Name", label: .money_bait) == (.loud, .untrustedStrongSignal))
-        #expect(decide("500€ ok", sender: "No Name", label: .normal) == (.none, .normal))   // the gate never raises
+        // Aikido round 3: a guessed "normal" no longer hides a deterministic signal (was (.none, .normal)).
+        #expect(decide("500€ ok", sender: "No Name", label: .normal) == (.quiet, .untrustedCapped))
         #expect(decide("ok bit.ly/3xYz", sender: "No Name", label: .normal) == (.loud, .riskyLinkUnknownSender))
     }
 
