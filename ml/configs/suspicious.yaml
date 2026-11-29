@@ -1,3 +1,7 @@
+# Supply chain: student, teacher and judge are distil-hosted models referenced by name (distil labs resolves and
+# serves them; no weights are pulled from here). The trained artifact (model.tar) is downloaded by ml/merge_convert.py,
+# which records its SHA-256 in out/<name>/provenance.json, extracts it under size/member limits, and verifies the
+# local base model and llama.cpp tools against ml/artifacts.sha256 before merging and conversion.
 base:
   task: question-answering
   student_model_name: Qwen3-0.6B

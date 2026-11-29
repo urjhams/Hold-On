@@ -1,6 +1,6 @@
 """Smoke gate (KA§4) after the mechanical repair of KA§5.
 Usage: python ml/smoke_gate.py <download_dir> <seed train.jsonl> [local_test.jsonl]"""
-import json, re, sys, random
+import json, re, sys, random, unicodedata
 from collections import Counter
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent))
@@ -49,23 +49,74 @@ def grams(t):
     return {t[i:i + 4] for i in range(max(1, len(t) - 3))}
 
 
+# Aikido: bound what an untrusted generation download can make this script hold or compare (all-pairs near-dup check).
+MAX_FILE_BYTES = 64 * 2 ** 20   # per JSONL file
+MAX_ROWS = 8000                 # full run ~3000 + suspicious-only ~600; all-pairs stays bounded (~32M pairs worst case)
+MAX_USER_CHARS = 8000           # a longer user turn is reported as malformed, not processed
+
+
+def load_jsonl(path):
+    """Incremental, bounded JSONL reader: size and row caps, a bad line is a controlled failure."""
+    path = Path(path)
+    if path.stat().st_size > MAX_FILE_BYTES:
+        raise SystemExit(f"{path.name}: larger than {MAX_FILE_BYTES} bytes, refusing")
+    out = []
+    with open(path, encoding="utf-8") as f:
+        for n, line in enumerate(f, 1):
+            if not line.strip():
+                continue
+            if len(out) >= MAX_ROWS:
+                raise SystemExit(f"{path.name}: more than {MAX_ROWS} rows, refusing")
+            try:
+                out.append(json.loads(line))
+            except json.JSONDecodeError:
+                raise SystemExit(f"{path.name}: line {n} is not valid JSON")
+    return out
+
+
+def user_of(r):
+    """User turn of a messages row, or None when the row is not shaped as expected."""
+    msgs = r.get("messages") if isinstance(r, dict) else None
+    if not isinstance(msgs, list):
+        return None
+    u = next((m.get("content") for m in msgs if isinstance(m, dict) and m.get("role") == "user"), None)
+    return u if isinstance(u, str) else None
+
+
+_BIDI = {chr(c) for c in (*range(0x202A, 0x202F), *range(0x2066, 0x206A))}  # bidi embeddings, overrides, isolates
+
+
+def safe(t):
+    """Aikido: render terminal control characters (C0, DEL, C1) and bidi controls visibly as a backslash escape
+    (x1b, u202e) in human-facing review output. Newline and tab are kept (structure). Unchanged for ordinary text."""
+    def esc(c):
+        o = ord(c)
+        return "\\" + ("x%02x" % o if o < 0x100 else "u%04x" % o)
+    return "".join(c if c in "\n\t" or (unicodedata.category(c) != "Cc" and c not in _BIDI) else esc(c) for c in t)
+
+
 def main():
     d = Path(sys.argv[1])
-    U = lambda r: next(m["content"] for m in r["messages"] if m["role"] == "user")
-    seeds = {U(json.loads(l)) for l in open(sys.argv[2])}
-    rows = [json.loads(l) for l in open(d / "train.jsonl")]
+    U = user_of
+    seeds = {U(r) for r in load_jsonl(sys.argv[2])} - {None}
+    rows = load_jsonl(d / "train.jsonl")
     gen = [r for r in rows if U(r) not in seeds]
-    sysp = Counter(next((m["content"] for m in r["messages"] if m["role"] == "system"), None) for r in gen)
+    sysp = Counter(next((m.get("content") for m in r["messages"] if isinstance(m, dict) and m.get("role") == "system"), None)
+                   for r in gen if U(r) is not None)
     out, malformed, repaired, bad_label = [], [], 0, []
     for r in gen:
-        u, a = U(r), r["messages"][-1]["content"].strip()
+        u = U(r)
+        a = r["messages"][-1].get("content") if u is not None and isinstance(r["messages"][-1], dict) else None
+        if u is None or not isinstance(a, str) or len(u) > MAX_USER_CHARS:
+            malformed.append(safe(u[:200]) if isinstance(u, str) else "<row without a string user turn / answer>"); continue
+        a = a.strip()
         ru = repair(u)
         repaired += ru != u
         p = parse(ru)
         if p is None:
-            malformed.append(u[:200]); continue
+            malformed.append(safe(u[:200])); continue
         if a not in LABELS:
-            bad_label.append(a[:40]); continue
+            bad_label.append(safe(a[:40])); continue
         p["label"], p["user"], p["raw_changed"] = a, ru, ru != u
         out.append(p)
     n = len(out)
@@ -79,7 +130,7 @@ def main():
     dup = sum(1 for i in range(n) for j in range(i) if len(G[i] & G[j]) / max(1, len(G[i] | G[j])) >= 0.6)
     lt_dup = 0
     if len(sys.argv) > 3:
-        LT = [grams(" ".join(x["history"] + [x["body"]])) for x in map(json.loads, open(sys.argv[3]))]
+        LT = [grams(" ".join(x["history"] + [x["body"]])) for x in load_jsonl(sys.argv[3])]
         lt_dup = sum(any(len(g & h) / max(1, len(g | h)) >= 0.6 for h in LT) for g in G)
     pct = {k: round(100 * v / n, 1) for k, v in lab.items()}
     gate = {
@@ -110,9 +161,9 @@ def main():
     rng = random.Random(7)
     th = [r for r in out if r["history"]]
     rng.shuffle(th)
-    (d / "review_threads.txt").write_text("\n\n".join(f"[{r['label']}]\n{r['user']}" for r in th[:5]))
+    (d / "review_threads.txt").write_text("\n\n".join(f"[{r['label']}]\n{safe(r['user'])}" for r in th[:5]))
     oth = out[:]; rng.shuffle(oth)
-    (d / "review_20.txt").write_text("\n\n".join(f"[{r['label']}]\n{r['user']}" for r in oth[:20]))
+    (d / "review_20.txt").write_text("\n\n".join(f"[{r['label']}]\n{safe(r['user'])}" for r in oth[:20]))
 
 
 if __name__ == "__main__":

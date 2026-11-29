@@ -12,7 +12,7 @@ from prompt import LABELS, one_line, user_turn, history_lines  # noqa: E402
 from smoke_gate import repair, parse, grams  # noqa: E402
 from normal_class import normal_class  # noqa: E402
 from cleanup import (PrefixIndex, SenderShuffler, language, dedup_text, has_link, repair_ok, SHORT, SHORT_MAX,  # noqa: E402
-                     phone_kind, render_phone, PHONE_RE)
+                     phone_kind, render_phone, PHONE_RE, ROLE_W, BARE_ROLES, INITIAL, DESC_STEM, BRAND_RE, KNOWN_NAMES)
 import signals  # noqa: E402
 from sender_forms import eligible, NO_NAME  # noqa: E402
 
@@ -31,6 +31,80 @@ digits = lambda s: re.sub(r"\D", "", s)
 
 def text_of(p):
     return " ".join(p["history"] + [p["body"]])
+
+
+def canonical(p):
+    """(sender, history, body) exactly as user_turn() writes them (whitespace collapsed, control tokens stripped, history
+    capped). Every deterministic check runs on this form, so a tab or odd Unicode space cannot hide a phrase (Aikido)."""
+    c = parse(user_turn(p["app"], p["sender"], p["history"], p["body"]))
+    if c is None:
+        raise RuntimeError("canonical user turn does not parse")
+    return c["sender"], c["history"], c["body"]
+
+
+def bad_signals(p):
+    """Deterministic signals that keep a generated row out of the normal class (same set as the drop rules)."""
+    s = [signals.extract(t, p["sender"]) for t in p["history"] + [p["body"]]]
+    for key, why in (("risky_link", "risky_link"), ("money", "money_or_gift_card_signal"),
+                     ("gift_card", "money_or_gift_card_signal"), ("code_request", "code_request_signal")):
+        if any(x[key] for x in s):
+            return why
+    return None
+
+
+def name_tokens(sender):
+    """Person-name tokens of a sender ("~Anna Weber (neu)" -> ["Anna", "Weber"]): no role words, initials, brands, descriptors."""
+    core = re.sub(r"<([^<>]+)>", r"\1", re.sub(r"\s*\(.*\)\s*$", "", sender.strip().lstrip("~").strip()))
+    out = []
+    for t in re.split(r"[\s_\-]+", core):
+        b = re.sub(r"('s|[?!.,:;]+)$", "", t)
+        if (len(b) >= 2 and b[:1].isupper() and b.lower() not in ROLE_W and b.lower() not in BARE_ROLES
+                and not INITIAL.fullmatch(b) and not DESC_STEM.search(b) and not BRAND_RE.search(b) and b not in out):
+            out.append(b)
+    return out
+
+
+def name_forms(tok):
+    """Spellings of a name token looked for in the text: as written, ALL CAPS, and lower case for curated first/last names."""
+    forms = {tok, tok.upper()}
+    if tok.lower() in KNOWN_NAMES:
+        forms.add(tok.lower())
+    return forms
+
+
+def name_re(form):
+    return re.compile(r"(?<!\w)" + re.escape(form) + r"(?!\w)")
+
+
+def rename_in_text(old_sender, new_sender, history, body):
+    """Replace the old sender's person-name tokens inside the conversation with the new sender's (Aikido: a shuffled name
+    must not survive in the uploaded text). Returns (history, body, replacements)."""
+    o, n = name_tokens(old_sender), name_tokens(new_sender)
+    common = set(o) & set(n)                       # unchanged tokens ("Maybe:" prefix etc.) are not identities
+    o, n = [t for t in o if t not in common], [t for t in n if t not in common]
+    if not o or not n:
+        return history, body, 0
+    pairs = list(zip(o, n)) if len(o) == len(n) else [(o[0], n[0])] + [(t, n[-1]) for t in o[1:]]
+    count = 0
+
+    def sub(text):
+        nonlocal count
+        for ot, nt in pairs:
+            for form in name_forms(ot):
+                rep = nt.upper() if form == ot.upper() and form != ot else nt.lower() if form == ot.lower() and form != ot else nt
+                text, k = name_re(form).subn(lambda _m, r=rep: r, text)
+                count += k
+        return text
+    return [sub(h) for h in history], sub(body), count
+
+
+def stale_names(p):
+    """True when a person-name token of the pre-shuffle sender is still in the conversation text."""
+    if p["sender"] == p["old_sender"] or p["sender_kind_shuffle"].startswith(("phone", "email")):
+        return False
+    keep = set(name_tokens(p["sender"]))
+    text = text_of(p)
+    return any(name_re(f).search(text) for t in name_tokens(p["old_sender"]) if t not in keep for f in name_forms(t))
 
 
 def main():
@@ -85,9 +159,9 @@ def main():
             drops["does_not_parse"] += 1; continue
         if a not in LABELS:
             drops["answer_not_a_label"] += 1; continue
-        if not one_line(p["body"]):
+        p["sender"], p["history"], p["body"] = canonical(p)   # checks below see exactly the text that will be written
+        if not p["body"]:
             drops["empty_new_message"] += 1; continue
-        p["history"] = history_lines(p["history"])
         p["lang"] = language(p)
         if p["lang"] == "other":
             drops["out_of_scope_language"] += 1; continue
@@ -96,13 +170,9 @@ def main():
         kind = signals.sender_kind(p["sender"])
         if kind != "unknown":
             drops[f"sender_{kind}"] += 1; continue
-        s = [signals.extract(t, p["sender"]) for t in p["history"] + [p["body"]]]
-        if any(x["risky_link"] for x in s):
-            drops["risky_link"] += 1; continue
-        if any(x["money"] or x["gift_card"] for x in s):
-            drops["money_or_gift_card_signal"] += 1; continue
-        if any(x["code_request"] for x in s):
-            drops["code_request_signal"] += 1; continue
+        why = bad_signals(p)
+        if why:
+            drops[why] += 1; continue
         p.update(label="normal", src="gen-normal-unknown", order=10 ** 6 + len(kept))
         kept.append(p)
     rep.update(repaired=repaired, repairs_touching_other_lines=bad_repair, dropped=dict(drops), valid_after_drop=len(kept),
@@ -141,7 +211,7 @@ def main():
                 | {p["sender"] for p in v1} | {p["sender"] for p in new})
     res_digits = {digits(s) for s in reserved if len(digits(s)) >= 7}
     sh = SenderShuffler(rng, reserved)
-    smap, kinds = [], Counter()
+    smap, kinds, renamed, quarantined, kept_new = [], Counter(), Counter(), Counter(), []
     for p in new:
         old = p["sender"]
         for _ in range(200):
@@ -160,14 +230,26 @@ def main():
             if pe:
                 p["history"] = [h.replace(old, nv) for h in p["history"]]
                 p["body"] = p["body"].replace(old, nv)
+            else:   # person / role name: the old name tokens inside the conversation follow the sender
+                h2, b2, k = rename_in_text(old, nv, p["history"], p["body"])
+                if k:
+                    renamed["rows"] += 1; renamed["tokens"] += k
+                    p["history"], p["body"] = history_lines(h2), one_line(b2)
         if not (signals.sender_kind(p["sender"]) == "unknown"):
             raise RuntimeError(kind)
+        if stale_names(p):          # an old identity token survived the rename: quarantine, never upload
+            quarantined["old_name_still_in_text"] += 1; continue
+        if bad_signals(p):          # the rename / phone swap must not create a signal in a normal row
+            quarantined["signal_after_shuffle"] += 1; continue
         smap.append((kind, old, p["sender"]))
+        kept_new.append(p)
+    new = kept_new
     all_other = reserved - {p["old_sender"] for p in new}
     new_vals = [p["sender"] for p in new]
     rep["sender_shuffle"] = {"kinds": dict(kinds), "new_values_unique": len(new_vals) == len(set(new_vals)),
                              "new_values_used_elsewhere": len(set(new_vals) & all_other),
-                             "kept_unchanged": sum(p["sender"] == p["old_sender"] for p in new)}
+                             "kept_unchanged": sum(p["sender"] == p["old_sender"] for p in new),
+                             "names_renamed_in_text": dict(renamed), "quarantined": dict(quarantined)}
 
     # 6. merge + rebalance (Quân's changed rule): non-normal labels at their v1 shares relative to each other; every v1 hard
     # negative kept; all new unknown-sender normals; v1 normals dropped ONLY from the everyday class to reach 32% normal; if that
@@ -258,6 +340,11 @@ def main():
         q = parse(u)
         if not (q is not None and q["sender"] == p["sender"] and q["history"] == p["history"]):
             raise RuntimeError("user turn does not round-trip through parse()")
+        if p["src"] != "v1":
+            # hard validation on the exact written text (Aikido): no signal, no stale person name in a generated normal row
+            w = dict(q, old_sender=p["old_sender"], sender_kind_shuffle=p["sender_kind_shuffle"])
+            if q["body"] != p["body"] or bad_signals(w) or stale_names(w):
+                raise RuntimeError("generated row fails the written-text validation")
         users.append(u)
         lines.append(json.dumps({"messages": [{"role": "user", "content": u}, {"role": "assistant", "content": p["label"]}]}, ensure_ascii=False))
     (out / "train.jsonl").write_text("\n".join(lines) + "\n")
@@ -315,5 +402,34 @@ def main():
 
 RELABELLED = {i - 63 for i in (615, 980, 1529, 1666)}   # v1 meta order (file index minus the 63 seeds)
 
+def self_test():
+    """Regression tests for the two Aikido findings (synthetic strings only, no private data)."""
+    # 1. whitespace: tabs, CR, Unicode spaces and separators between protected phrases are collapsed before the checks
+    seps = ("\t", "\r", "\u00a0", "\u2003", "\u3000", "\u2028", "\x1f", "  ")
+    for sep in seps:
+        p = dict(app="Messages", sender="+44 7700 900123", history=[f"hi{sep}there"], body=f"please buy a gift{sep}card for 100{sep}EUR")
+        s, h, b = canonical(p)
+        if "  " in b or any(c in b + h[0] for c in seps if c != "  ") or not bad_signals(dict(p, sender=s, history=h, body=b)):
+            raise AssertionError(f"whitespace bypass with {sep!r}")
+    # 2. names: full, first, tilde, role, punctuation, history and body
+    cases = [("Anna Weber", "Julia Schmidt", ["Hi, Anna here", "WEBER again"], "Anna's phone. anna?"),
+             ("~Lena", "~Mia", ["Lena hier!"], "Gruß, Lena."),
+             ("Onkel Klaus", "Onkel Peter", ["Klaus here"], "Onkel Klaus, ok?"),
+             ("~Tom (new number)", "~Ben (new number)", [], "It's Tom, new number")]
+    for old, new, hist, body in cases:
+        h, b, k = rename_in_text(old, new, hist, body)
+        p = dict(sender=new, old_sender=old, sender_kind_shuffle="person", history=h, body=b)
+        if not k or stale_names(p):
+            raise AssertionError(f"stale name left for {old!r}")
+        if "Onkel" in old and "Onkel" not in b:
+            raise AssertionError("role word must stay")
+    if not stale_names(dict(sender="~Mia", old_sender="~Lena", sender_kind_shuffle="person", history=[], body="Lena here")):
+        raise AssertionError("stale check misses a name")
+    print("self-test ok")
+
+
 if __name__ == "__main__":
-    main()
+    if sys.argv[1:] == ["--self-test"]:
+        self_test()
+    else:
+        main()
