@@ -8,7 +8,7 @@ Built at Big Berlin Hack (28-29 Nov 2026), distil labs track "Going Offline". Te
 
 ## Demo video
 
-VIDEO_URL
+**Submission video (110 s):** [docs/assets/submission_video.mp4](docs/assets/submission_video.mp4)
 
 Screen recording (94 s): [docs/assets/readme.mp4](docs/assets/readme.mp4)
 
