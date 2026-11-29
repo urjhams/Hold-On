@@ -29,9 +29,15 @@ struct DKConversationDetailView: View {
     private var entranceKey: String { Self.key(detail) }
     private static func key(_ d: DKConversationDetail) -> String { "\(d.sender ?? "-")|\(d.messages.last?.id ?? "-")" }
 
-    init(detail: DKConversationDetail, onCall: ((String) -> Void)? = nil) {
+    /// "Trust this sender" offer (nil = not offered: impersonation, group, "No Name" / "Maybe: …" keys).
+    var trust: DKTrust?
+    @State private var confirmTrust = false
+    @State private var trustedNow = false
+
+    init(detail: DKConversationDetail, onCall: ((String) -> Void)? = nil, trust: DKTrust? = nil) {
         self.detail = detail
         self.onCall = onCall
+        self.trust = trust
         // Decided before the first frame so the reasons start hidden instead of flashing (only a first-open loud warning).
         let plays = detail.status.normalised.level == .loud && !DKEntranceMemory.hasPlayed(Self.key(detail))
         _revealed = State(initialValue: !plays)
@@ -52,6 +58,7 @@ struct DKConversationDetailView: View {
                     actionView
                 }
                 timeline.padding(.top, T.Space.s)
+                if let trust { trustView(trust) }
                 Label(copy.privacyFooter, systemImage: "lock.fill")
                     .font(.footnote).foregroundStyle(T.Palette.neutral)
                     .frame(maxWidth: .infinity, alignment: .center).padding(.vertical, T.Space.s)
@@ -147,6 +154,31 @@ struct DKConversationDetailView: View {
             .padding(T.Space.l)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(T.Palette.surface, in: .rect(cornerRadius: T.Radius.card, style: .continuous))
+    }
+
+    // MARK: Trust this sender (on this phone only)
+
+    private func tr(_ en: String, _ de: String) -> String { lang == .de ? de : en }
+
+    @ViewBuilder private func trustView(_ t: DKTrust) -> some View {
+        if t.trusted || trustedNow {
+            Label(tr("You trust this sender. Hold On still warns about risky links and requests for codes or passwords.",
+                     "Du vertraust diesem Absender. Hold On warnt weiter vor riskanten Links und Fragen nach Codes oder Passwörtern."),
+                  systemImage: "checkmark.seal")
+                .font(.footnote).foregroundStyle(T.Palette.neutral)
+        } else {
+            Button { confirmTrust = true } label: {
+                Label(tr("This is genuine: trust this sender", "Das ist echt: diesem Absender vertrauen"), systemImage: "checkmark.seal")
+                    .frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.bordered).controlSize(.large)
+            .confirmationDialog(tr("Trust this sender?", "Diesem Absender vertrauen?"), isPresented: $confirmTrust, titleVisibility: .visible) {
+                Button(tr("Trust this sender", "Absender vertrauen")) { t.onTrust(); trustedNow = true }
+            } message: {
+                Text(tr("Scammers can fake company names. Hold On will still warn about risky links and requests for codes or passwords from this sender.",
+                        "Betrüger können Firmennamen fälschen. Hold On warnt weiter vor riskanten Links und Fragen nach Codes oder Passwörtern von diesem Absender."))
+            }
+        }
     }
 
     // MARK: 2. The one action

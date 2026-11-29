@@ -8,6 +8,7 @@ struct DKSettingsActions {
     var addShortcut: () -> Void = {}
     var openSettings: () -> Void = {}               // Hold On's page in Settings (notifications, contacts)
     var clearHistory: () -> Void = {}
+    var removeTrusted: (String) -> Void = { _ in }   // DKTrustedRow.id
 }
 
 /// Settings (round 2, option S1): looks like iPhone Settings. Grouped list, colour tiles, status on the right.
@@ -18,6 +19,8 @@ struct DKSettingsActions {
 struct DKSettingsView<Developer: View>: View {
     var state: DKOnboardingState
     var actions = DKSettingsActions()
+    /// Senders the user marked genuine on a detail screen (on this phone only).
+    var trusted: [DKTrustedRow] = []
     /// Demo build only: the developer tools screen, shown as the last row. Pass nothing to hide the row.
     @ViewBuilder var developer: () -> Developer
 
@@ -63,6 +66,19 @@ struct DKSettingsView<Developer: View>: View {
             } footer: {
                 Text(t("Messages are checked on this iPhone. Nothing is sent anywhere.",
                        "Nachrichten werden auf diesem iPhone geprüft. Nichts wird verschickt."))
+            }
+
+            Section {
+                NavigationLink { DKTrustedSendersView(rows: trusted, remove: actions.removeTrusted) } label: {
+                    LabeledContent {
+                        Text("\(trusted.count)")
+                    } label: {
+                        Label { Text(t("Trusted senders", "Vertraute Absender")) } icon: { DKSettingsTile(symbol: "checkmark.seal.fill", color: .green) }
+                    }
+                }
+            } footer: {
+                Text(t("Senders you marked as genuine get fewer warnings. Risky links and requests for codes or passwords are still flagged. Stored only on this iPhone.",
+                       "Als echt markierte Absender bekommen weniger Warnungen. Riskante Links und Fragen nach Codes oder Passwörtern werden weiter gemeldet. Nur auf diesem iPhone gespeichert."))
             }
 
             Section(t("History", "Verlauf")) {
@@ -157,4 +173,36 @@ struct DKSettingsTile: View {
 }
 #Preview("Settings · DE · dark") {
     NavigationStack { DKSettingsView(state: .init()) }.environment(\.dkLanguage, .de).preferredColorScheme(.dark)
+}
+
+/// Settings › Trusted senders: the list, swipe or tap Remove to stop trusting a sender.
+struct DKTrustedSendersView: View {
+    @State var rows: [DKTrustedRow]
+    var remove: (String) -> Void
+    @Environment(\.dkLanguage) private var lang
+    private func t(_ en: String, _ de: String) -> String { lang == .de ? de : en }
+
+    var body: some View {
+        List {
+            ForEach(rows) { r in
+                LabeledContent {
+                    Button(t("Remove", "Entfernen"), role: .destructive) { drop(r.id) }.buttonStyle(.borderless)
+                } label: {
+                    Text(r.sender)
+                    Text(DKCopy(lang).appName(r.app))
+                }
+            }
+            .onDelete { idx in idx.map { rows[$0].id }.forEach(drop) }
+        }
+        .overlay {
+            if rows.isEmpty {
+                ContentUnavailableView(t("No trusted senders", "Keine vertrauten Absender"), systemImage: "checkmark.seal",
+                                       description: Text(t("Open a check and tap \"This is genuine\" to trust its sender.",
+                                                           "Öffne eine Prüfung und tippe auf „Das ist echt“, um dem Absender zu vertrauen.")))
+            }
+        }
+        .navigationTitle(t("Trusted senders", "Vertraute Absender"))
+    }
+
+    private func drop(_ id: String) { remove(id); rows.removeAll { $0.id == id } }
 }

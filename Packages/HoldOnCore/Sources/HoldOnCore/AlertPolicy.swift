@@ -20,6 +20,9 @@ public enum AlertPolicy {
         // Group chats (CLAUDE.md §3): never sent to the model; only the risky-link rule runs.
         case groupLinkRule = "group_link_rule"
         case groupNoModel = "group_no_model"
+        // Trusted sender (user marked it genuine, on this phone only): model-only alerts drop one step; hard signals stay loud.
+        case trustedSender = "trusted_sender"
+        case trustedHardSignal = "trusted_hard_signal"
     }
 
     public struct Decision: Equatable, Sendable {
@@ -38,6 +41,17 @@ public enum AlertPolicy {
     public static func group(signals: Signals, state: SenderState) -> Decision {
         let level: AlertLevel = !signals.hasRiskyLink ? .none : signals.senderIsUnknown ? .loud : .quiet
         return Decision(level: level, reason: level == .none ? .groupNoModel : .groupLinkRule, post: level > state.level, quote: nil)
+    }
+
+    /// `trustedSender`: the user marked this exact app + sender key as genuine. Risky link or a request for codes, passwords or
+    /// card data -> LOUD, always. Otherwise model-only alerts are capped: scam label -> quiet note, anything else -> no alert.
+    public static func level(label: Label, signals: Signals, modelTrusted: Bool = true, contactNeedsSignal: Bool = false,
+                             trustedSender: Bool) -> (AlertLevel, Reason) {
+        let r = level(label: label, signals: signals, modelTrusted: modelTrusted, contactNeedsSignal: contactNeedsSignal)
+        guard trustedSender else { return r }
+        if signals.hasRiskyLink || signals.codeRequest || signals.personalData { return (.loud, .trustedHardSignal) }
+        let cap: AlertLevel = label.isScam ? .quiet : .none
+        return r.0 <= cap ? r : (cap, .trustedSender)
     }
 
     public static func level(label: Label, signals: Signals, modelTrusted: Bool = true, contactNeedsSignal: Bool = false) -> (AlertLevel, Reason) {
@@ -69,8 +83,9 @@ public enum AlertPolicy {
     /// Shared placeholder sender ("No Name": every unknown number): a LOUD result always posts, because the thread may
     /// belong to a different stranger; quiet keeps the rise rule.
     public static func decide(label: Label, signals: Signals, body: String, state: SenderState, sharedSender: Bool = false,
-                              modelTrusted: Bool = true, contactNeedsSignal: Bool = false) -> Decision {
-        let (lvl, reason) = level(label: label, signals: signals, modelTrusted: modelTrusted, contactNeedsSignal: contactNeedsSignal)
+                              modelTrusted: Bool = true, contactNeedsSignal: Bool = false, trustedSender: Bool = false) -> Decision {
+        let (lvl, reason) = level(label: label, signals: signals, modelTrusted: modelTrusted, contactNeedsSignal: contactNeedsSignal,
+                                  trustedSender: trustedSender)
         let post = lvl > state.level || (sharedSender && lvl == .loud)
         var quote: String?
         if lvl == .loud && post { quote = state.firstRisky?.text ?? body }
