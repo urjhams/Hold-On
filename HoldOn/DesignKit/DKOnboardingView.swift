@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 /// Actions the app wires up. DesignKit itself never calls system APIs except for opening URLs it is handed.
 struct DKOnboardingActions {
@@ -8,6 +9,7 @@ struct DKOnboardingActions {
     var addShortcut: () -> Void = {}                // opens the shared shortcut link
     var openSettings: () -> Void = {}
     var finish: () -> Void = {}
+    var openShortcuts: () -> Void = {}            // shortcuts:// (automation page)
 }
 
 /// Onboarding: welcome, warnings (notifications + Time Sensitive), contacts (optional), shortcut, automation,
@@ -18,12 +20,12 @@ struct DKOnboardingView: View {
     /// Screenshots for the automation steps (asset names), in step order. Missing ones show a labelled placeholder.
     var automationShots: [String?] = []
     @State var page = 0
+    @AppStorage("dk.unknownSendersDone") private var unknownSendersDone = false   // self-reported: iOS doesn't tell apps
 
     @Environment(\.dkLanguage) private var lang
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @AccessibilityFocusState private var headerFocused: Bool
     private func t(_ en: String, _ de: String) -> String { lang == .de ? de : en }
-    private let pages = 7
 
     var body: some View {
         VStack(spacing: 0) {
@@ -50,7 +52,7 @@ struct DKOnboardingView: View {
         case 3: shortcut
         case 4: automation
         case 5: unknownSenders
-        default: done
+        default: hub
         }
     }
 
@@ -126,16 +128,19 @@ struct DKOnboardingView: View {
 
     private var automation: some View {
         let steps = [
+            // Matches the real iOS 27 screenshots in DesignKit/Shots (shortcut-<step>.png), Sat 28 Nov.
             t("Open Shortcuts, tap Automation, then +.", "Öffnen Sie Kurzbefehle, tippen Sie auf Automation, dann auf +."),
-            t("Choose “Notification” and pick Messages.", "Wählen Sie „Mitteilung“ und dann die App „Nachrichten“."),
-            t("Choose “Run Immediately”.", "Wählen Sie „Sofort ausführen“."),
-            t("Pick the Hold On shortcut and pass the notification’s Title, Subtitle and Body.",
-              "Wählen Sie den Hold-On-Kurzbefehl und übergeben Sie Titel, Untertitel und Text der Mitteilung."),
-            t("Do the same for WhatsApp.", "Wiederholen Sie das für WhatsApp."),
+            t("Choose “When I receive a notification” and pick Messages.",
+              "Wählen Sie „Mitteilung“ und dann die App „Nachrichten“."),
+            t("Tap + next to Messages and add WhatsApp, so one automation covers both.",
+              "Tippen Sie neben „Nachrichten“ auf + und fügen Sie WhatsApp hinzu. So reicht eine Automation für beide."),
+            t("Add Hold On’s “Check Message” action. App, Sender, Message, Title and Subtitle fill in from the notification.",
+              "Fügen Sie die Hold-On-Aktion „Check Message“ hinzu. App, Absender, Nachricht, Titel und Untertitel kommen aus der Mitteilung."),
+            t("Tap ▶ to test it. A tick means Hold On ran.", "Tippen Sie zum Testen auf ▶. Ein Haken heißt: Hold On wurde ausgeführt."),
         ]
         return VStack(alignment: .leading, spacing: 20) {
             header("gearshape.2.fill", t("Run it for every new message", "Bei jeder neuen Nachricht ausführen"),
-                   t("One automation per app. It takes about a minute.", "Eine Automation pro App. Dauert etwa eine Minute."))
+                   t("One automation for Messages and WhatsApp. It takes about a minute.", "Eine Automation für Nachrichten und WhatsApp. Dauert etwa eine Minute."))
             ForEach(Array(steps.enumerated()), id: \.offset) { i, s in
                 VStack(alignment: .leading, spacing: 10) {
                     HStack(alignment: .firstTextBaseline, spacing: 12) {
@@ -164,47 +169,149 @@ struct DKOnboardingView: View {
                 .font(.callout.weight(.semibold))
                 .padding(12).frame(maxWidth: .infinity, alignment: .leading)
                 .background(Color(.secondarySystemBackground), in: .rect(cornerRadius: 12))
+            // Self-reported (iOS doesn't tell apps); "Not now" in the footer goes back without claiming it.
+            if unknownSendersDone {
+                status(true, t("You said it’s off", "Laut Ihnen ausgeschaltet"))
+            } else {
+                Button(t("I’ve turned it off", "Ich habe es ausgeschaltet")) { unknownSendersDone = true; page = Self.hubPage }
+                    .buttonStyle(.bordered).frame(minHeight: 44)
+            }
         }
     }
 
-    private var done: some View {
-        VStack(alignment: .leading, spacing: 20) {
-            if state.shortcutAdded && state.notifications == .allowed {
-                header("checkmark.circle", t("You’re set", "Alles eingerichtet"),
-                       t("Hold On checks every new message the automation passes to it.",
-                         "Hold On prüft jede neue Nachricht, die die Automation weitergibt."))
-            } else {
-                header("exclamationmark.circle", t("Almost done", "Fast fertig"),
-                       t("Hold On can’t check messages until notifications are allowed and the shortcut and automation are set up.",
-                         "Hold On kann erst prüfen, wenn Mitteilungen erlaubt und Kurzbefehl und Automation eingerichtet sind."))
-            }
-            Text(t("No warning means nothing alarming was found. It doesn’t prove a message is genuine.",
-                   "Keine Warnung heißt: Es wurde nichts Auffälliges gefunden. Das heißt nicht, dass die Nachricht nachweislich echt ist."))
-                .foregroundStyle(DKTheme.neutral)
+
+    // MARK: Setup hub (round 2, option O2): live state per step; also the finish page
+
+    static let hubPage = 6
+
+    private enum StepState { case done, partial, open, selfReported, skipped }
+
+    private func stepTitle(_ p: Int) -> String {
+        switch p {
+        case 1: t("Warnings", "Warnungen")
+        case 2: t("Contacts", "Kontakte")
+        case 3: t("Hold On shortcut", "Hold-On-Kurzbefehl")
+        case 4: t("Automation", "Automation")
+        default: t("Unknown senders", "Unbekannte Absender")
         }
+    }
+
+    private func stepState(_ p: Int) -> StepState {
+        switch p {
+        case 1: state.notifications != .allowed ? .open : state.timeSensitiveOn ? .done : .partial
+        case 2: state.contacts == .allowed || state.contacts == .limited ? .done : .skipped
+        case 3: state.shortcutAdded ? .done : .open
+        case 4: state.automationRan ? .done : .open
+        default: unknownSendersDone ? .selfReported : .open
+        }
+    }
+
+    /// Next NEEDED step still open (warnings allowed, shortcut, automation). Recommended / optional rows never block
+    /// finishing: they stay tappable in the hub.
+    private var nextStep: Int? { [1, 3, 4].first { stepState($0) == .open } }
+
+    private var hub: some View {
+        let left = state.neededStepsLeft
+        return VStack(alignment: .leading, spacing: DKTokens.Space.l) {
+            if left == 0 {
+                header("checkmark.circle.fill", t("Checking is on", "Die Prüfung läuft"),
+                       t("Hold On has run on this iPhone and checks the messages the automation passes to it.",
+                         "Hold On ist auf diesem iPhone gelaufen und prüft die Nachrichten, die die Automation weitergibt."))
+            } else {
+                header("list.bullet.clipboard", left == 3 ? t("Get set up", "Einrichten") : t("Almost done: \(left) left", "Fast fertig: noch \(left)"),
+                       left == 3 ? t("Hold On needs 3 things before it can check messages. About 3 minutes.",
+                                     "Hold On braucht 3 Dinge, bevor es Nachrichten prüfen kann. Dauert etwa 3 Minuten.")
+                       : state.cannotCheck ? t("Hold On can’t check messages yet.", "Hold On kann noch keine Nachrichten prüfen.")
+                       : t("Messages are checked, but Hold On can’t warn you yet: notifications are off.",
+                           "Nachrichten werden geprüft, aber Hold On kann Sie noch nicht warnen: Mitteilungen sind aus."))
+            }
+            hubSection(t("NEEDED", "NÖTIG"), [
+                (1, "bell.badge.fill", Color.red, t("Notifications and Time Sensitive", "Mitteilungen und dringliche Mitteilungen")),
+                (3, "square.stack.3d.up.fill", Color.indigo, t("Starts the check when a message arrives", "Startet die Prüfung, wenn eine Nachricht kommt")),
+                (4, "gearshape.2.fill", Color.gray, t("Runs it for Messages and WhatsApp", "Läuft für Nachrichten und WhatsApp")),
+            ])
+            hubSection(t("RECOMMENDED", "EMPFOHLEN"), [
+                (5, "message.fill", Color.green, t("Most scams come from unknown numbers", "Die meisten Betrugsversuche kommen von unbekannten Nummern")),
+            ])
+            hubSection(t("OPTIONAL", "OPTIONAL"), [
+                (2, "person.crop.circle.fill", Color.gray, t("Adds a “Call Lena” button to warnings", "Fügt Warnungen eine „Lena anrufen“-Taste hinzu")),
+            ])
+            Text(t("Group chats and languages other than English and German are not checked. No warning means nothing alarming was found. It doesn’t prove a message is genuine.",
+                   "Gruppenchats und andere Sprachen als Deutsch und Englisch werden nicht geprüft. Keine Warnung heißt: nichts Auffälliges gefunden. Das beweist nicht, dass eine Nachricht echt ist."))
+                .font(.footnote).foregroundStyle(DKTheme.neutral)
+        }
+    }
+
+    private func hubSection(_ title: String, _ rows: [(Int, String, Color, String)]) -> some View {
+        VStack(alignment: .leading, spacing: DKTokens.Space.s) {
+            Text(title).font(DKTokens.Typeface.section).foregroundStyle(DKTheme.neutral).accessibilityAddTraits(.isHeader)
+            VStack(spacing: 0) {
+                ForEach(rows, id: \.0) { p, symbol, color, detail in
+                    Button { page = p } label: { hubRow(p, symbol, color, detail) }.buttonStyle(.plain)
+                    if p != rows.last?.0 { Divider().padding(.leading, 52) }
+                }
+            }
+            .background(DKTokens.Palette.surface, in: .rect(cornerRadius: DKTokens.Radius.card, style: .continuous))
+            .overlay {
+                if let next = nextStep, rows.contains(where: { $0.0 == next }) {
+                    RoundedRectangle(cornerRadius: DKTokens.Radius.card, style: .continuous)
+                        .strokeBorder(DKTokens.Palette.brand.opacity(0.5), lineWidth: 1.5)
+                }
+            }
+        }
+    }
+
+    private func hubRow(_ p: Int, _ symbol: String, _ color: Color, _ detail: String) -> some View {
+        let (label, tint): (String, Color) = switch stepState(p) {
+        case .done: (p == 4 ? t("Test run received", "Testlauf erhalten") : p == 3 ? t("Added", "Hinzugefügt") : t("On", "Ein"), DKTokens.Palette.success)
+        case .partial: (t("On · Time Sensitive off", "Ein · Dringliche Mitteilungen aus"), DKTokens.Palette.quiet)
+        case .open: (p == 4 ? t("Waiting for a test run", "Wartet auf Testlauf") : t("Not set up yet", "Noch nicht eingerichtet"), DKTokens.Palette.quiet)
+        case .selfReported: (t("You said done", "Laut Ihnen erledigt"), DKTheme.neutral)
+        case .skipped: (t("Skipped", "Übersprungen"), DKTheme.neutral)
+        }
+        // Title + detail on the left, status under them (fits long German labels and accessibility sizes).
+        return HStack(alignment: .top, spacing: DKTokens.Space.m) {
+            DKSettingsTile(symbol: symbol, color: color)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(stepTitle(p)).font(.body.weight(.semibold)).foregroundStyle(.primary)
+                Text(detail).font(.footnote).foregroundStyle(DKTheme.neutral)
+                Text(label).font(.subheadline.weight(.semibold)).foregroundStyle(tint).padding(.top, 2)
+            }
+            Spacer(minLength: 0)
+            Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
+                .frame(maxHeight: .infinity).accessibilityHidden(true)
+        }
+        .padding(.horizontal, DKTokens.Space.m).padding(.vertical, DKTokens.Space.m - 2)
+        .contentShape(.rect)
+        .accessibilityElement(children: .combine)
+        .accessibilityHint(t("Opens this step", "Öffnet diesen Schritt"))
     }
 
     // MARK: Footer: one primary button, optional "Not now"
 
     private var footer: some View {
+        // Round 2 (option O2): welcome → setup hub; every step page returns to the hub, which is also the finish page.
+        let toHub = { page = Self.hubPage }
         let (title, act, skippable): (String, () -> Void, Bool) = switch page {
-        case 0: (t("Set up", "Einrichten"), { page += 1 }, false)
+        case 0: (t("Continue", "Weiter"), toHub, false)
         case 1:
             if state.notifications == .denied { (t("Open Settings", "Einstellungen öffnen"), actions.openNotificationSettings, true) }
-            else if state.notifications != .allowed { (t("Allow notifications", "Mitteilungen erlauben"), actions.requestNotifications, false) }
+            else if state.notifications != .allowed { (t("Continue", "Weiter"), actions.requestNotifications, false) }
             else if !state.timeSensitiveOn { (t("Turn on Time Sensitive", "Dringliche Mitteilungen einschalten"), actions.openNotificationSettings, true) }
-            else { (t("Continue", "Weiter"), { page += 1 }, false) }
+            else { (t("Done", "Fertig"), toHub, false) }
         case 2: state.contacts == .notAsked
-            ? (t("Allow contacts", "Kontakte erlauben"), actions.requestContacts, true)
-            : (t("Continue", "Weiter"), { page += 1 }, false)
+            ? (t("Continue", "Weiter"), actions.requestContacts, true)
+            : (t("Done", "Fertig"), toHub, false)
         case 3: state.shortcutAdded
-            ? (t("Continue", "Weiter"), { page += 1 }, false)
+            ? (t("Done", "Fertig"), toHub, false)
             : (t("Add shortcut", "Kurzbefehl hinzufügen"), actions.addShortcut, true)
-        case 4: (t("I’ve set it up", "Ich habe es eingerichtet"), { page += 1 }, true)
-        case 5: (t("Open Settings", "Einstellungen öffnen"), actions.openSettings, true)
-        default: state.shortcutAdded && state.notifications == .allowed
-            ? (t("Done", "Fertig"), actions.finish, false)
-            : (t("Back to setup", "Zurück zur Einrichtung"), { page = state.notifications == .allowed ? 3 : 1 }, false)
+        case 4: (t("Open Shortcuts", "Kurzbefehle öffnen"), actions.openShortcuts, true)
+        case 5: unknownSendersDone
+            ? (t("Done", "Fertig"), toHub, false)
+            : (t("Open Settings", "Einstellungen öffnen"), actions.openSettings, true)   // "I’ve turned it off" is on the page
+        default:   // hub: finishing never depends on recommended / optional steps
+            if let next = nextStep { (t("Start: ", "Weiter: ") + stepTitle(next), { page = next }, true) }
+            else { (t("Go to Recent checks", "Zu den letzten Prüfungen"), actions.finish, false) }
         }
         return VStack(spacing: 8) {
             Button(action: act) {
@@ -214,19 +321,17 @@ struct DKOnboardingView: View {
             .buttonBorderShape(.roundedRectangle(radius: DKTokens.Radius.button))
             .foregroundStyle(DKTokens.Palette.onBrand)
             if skippable {
-                Button { page += 1 } label: {
-                    Text(t("Not now", "Nicht jetzt")).font(.body).frame(maxWidth: .infinity, minHeight: 44)
+                Button {
+                    if page == Self.hubPage { actions.finish() }
+                    else { toHub() }
+                } label: {
+                    Text(page == Self.hubPage ? t("Finish later", "Später fertigstellen")
+                         : page == 4 ? t("Back to setup", "Zurück zur Einrichtung")
+                         : t("Not now", "Nicht jetzt"))
+                        .font(.body).frame(maxWidth: .infinity, minHeight: 44)
                 }
                 .contentShape(.rect)
             }
-            HStack(spacing: 6) {
-                ForEach(0..<pages, id: \.self) { i in
-                    Circle().fill(i == page ? Color.primary : Color.secondary.opacity(0.35)).frame(width: 7, height: 7)
-                }
-            }
-            .padding(.top, 4)
-            .accessibilityElement()
-            .accessibilityLabel(t("Page \(page + 1) of \(pages)", "Seite \(page + 1) von \(pages)"))
         }
         .padding(.horizontal, DKTokens.Space.xl).padding(.bottom, DKTokens.Space.m).padding(.top, DKTokens.Space.s)
         .background(.bar)
@@ -262,10 +367,15 @@ struct DKOnboardingView: View {
         }
     }
 
+    /// A passed asset name wins; otherwise a bundled `shortcut-<step>.png` (drop it into DesignKit/Shots/: the synchronized
+    /// folder bundles it, no code change), else the labelled placeholder. The real screenshots are not in the repo yet.
     @ViewBuilder private func shot(_ name: String?, step: Int) -> some View {
-        if let name {
-            Image(name).resizable().scaledToFit().frame(maxHeight: 260)
-                .clipShape(.rect(cornerRadius: 12))
+        if let image = UIImage(named: name ?? "shortcut-\(step)") {
+            Image(uiImage: image).resizable().scaledToFit()
+                .clipShape(.rect(cornerRadius: 18, style: .continuous))      // border hugs the screenshot, not the column
+                .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(Color(.separator), lineWidth: 1))
+                .frame(maxHeight: 420)
+                .frame(maxWidth: .infinity)
                 .accessibilityHidden(true)
         } else {
             RoundedRectangle(cornerRadius: 12).strokeBorder(style: StrokeStyle(lineWidth: 1, dash: [5]))
