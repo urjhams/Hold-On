@@ -181,7 +181,7 @@ def main():
             r["label"], r["label_auto"] = LABEL_OVERRIDE[int(r["id"][2:])], False
     lt = [r for r in lt if r["label"] is not None]
 
-    # near-dup check across splits (char 4-gram Jaccard >= 0.6, KA§2)
+    # near-dup check across splits (char 4-gram Jaccard >= 0.6, KA§2). Aikido: report ids + scores only, never message text
     text = lambda r: " ".join(r["history"] + [r["body"]])
     G = {id(r): grams(text(r)) for r in lt + train + ev}
     dups = []
@@ -190,13 +190,13 @@ def main():
             for b in B:
                 j = jacc(G[id(a)], G[id(b)])
                 if j >= 0.6:
-                    dups.append((round(j, 2), a["id"], b["id"], a["body"][:60], b["body"][:60]))
+                    dups.append((round(j, 2), a["id"], b["id"]))
     # also: last-message near-dups (history-free) between train and local_test
     for a in train:
         for b in lt + ev:
             j = jacc(grams(a["body"]), grams(b["body"]))
             if j >= 0.6 and not any(d[1] == a["id"] and d[2] == b["id"] for d in dups):
-                dups.append((round(j, 2), a["id"], b["id"], a["body"][:60], b["body"][:60]))
+                dups.append((round(j, 2), a["id"], b["id"]))
 
     # unknown senders for every UNKNOWN_EVERY-th real normal; drawn after train/eval so their senders do not move
     reals = [r for r in lt if r["kind"].startswith("real_normal")]
@@ -237,7 +237,7 @@ def main():
         "real_normal_unknown": sum(r["kind"].startswith("real_normal") and r["sender_kind"] == "unknown" for r in lt),
         "train": len(train), "train_label": c(train, "label"), "train_lang": c(train, "lang"), "train_thread_rows": sum(bool(r["history"]) for r in train),
         "distil_eval": len(ev), "eval_label": c(ev, "label"),
-        "near_dups": dups}, ensure_ascii=False, indent=1))
+        "near_dup_count": len(dups), "near_dups": dups}, ensure_ascii=False, indent=1))
 
 
 if __name__ == "__main__":

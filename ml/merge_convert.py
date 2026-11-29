@@ -1,16 +1,32 @@
 """M5 step 1 (KA§6, KB§10): distil model.tar (LoRA adapter) -> merged HF -> GGUF F16 -> Q8_0 (+ Q4_K_M for comparison).
 Usage: python ml/merge_convert.py <slm-id> <base-hf-dir> <name>   e.g. ... ~/Downloads/bbh-cache/models/qwen3-0.6b-hf scam-qwen3-0.6b
-Outputs in out/<name>/ (gitignored) and models/<name>-Q8_0.gguf (gitignored). Never merge the 1.7B adapter with the 0.6B base."""
-import json, subprocess, sys, tarfile
-from pathlib import Path
+Outputs in out/<name>/ (gitignored) and models/<name>-Q8_0.gguf (gitignored). Never merge the 1.7B adapter with the 0.6B base.
+
+Supply chain (Aikido): every external artifact is checked against ml/artifacts.sha256 before use (base model before
+merging, llama.cpp converter before conversion, llama-quantize before quantizing); a mismatch is refused. The
+downloaded model.tar is treated as untrusted: its SHA-256 goes to out/<name>/provenance.json (and must match on
+later runs), and it is extracted member by member under count / size limits (regular files and dirs only).
+Self-test: python ml/merge_convert.py --self-test"""
+import hashlib, json, shutil, subprocess, sys, tarfile, time
+from pathlib import Path, PurePosixPath
 
 ROOT = Path(__file__).resolve().parent.parent
 CACHE = Path.home() / "Downloads/bbh-cache"
-slm, base, name = sys.argv[1], Path(sys.argv[2]).expanduser(), sys.argv[3]
-q8_only = "--q8-only" in sys.argv  # challengers: Q8_0 only
-out = ROOT / "out" / name
-out.mkdir(parents=True, exist_ok=True)
-(ROOT / "models").mkdir(exist_ok=True)
+PINS_FILE = ROOT / "ml" / "artifacts.sha256"
+CONVERTER = ("llama.cpp-src-b12728/convert_hf_to_gguf.py", "llama.cpp-src-b12728/conversion/", "llama.cpp-src-b12728/gguf-py/")
+QUANTIZER = ("llama.cpp-bin-b12728-macos-arm64/",)
+# model.tar limits: today's adapters are 12 members, <= 63 MB in total.
+MAX_TAR_BYTES = 1 << 30      # 1 GiB on disk
+MAX_MEMBERS = 256
+MAX_MEMBER_BYTES = 512 << 20  # 512 MiB per file
+MAX_TOTAL_BYTES = 1 << 30     # 1 GiB expanded
+# files a from_pretrained() of the base dir could load: all must be pinned
+LOADABLE = {".safetensors", ".bin", ".pt", ".pth", ".json", ".py", ".txt", ".jinja", ".model", ".gguf"}
+
+
+class Refused(SystemExit):
+    def __init__(self, msg):
+        super().__init__("refused: " + msg)
 
 
 def run(*cmd):
@@ -18,43 +34,221 @@ def run(*cmd):
     subprocess.run([str(c) for c in cmd], check=True)
 
 
-if not list(out.glob("*.tar")):
-    run("distil", "slm", "download", "--destination", out, slm)
-tar = next(out.glob("*.tar"))
-ext = out / "extracted"
-if not ext.exists():
-    ext.mkdir()
-    with tarfile.open(tar) as t:
-        t.extractall(ext, filter="data")
-adapter = next(p.parent for p in ext.rglob("adapter_config.json"))
-cfg = json.loads((adapter / "adapter_config.json").read_text())
-print("adapter:", adapter.relative_to(out), "base in adapter:", cfg.get("base_model_name_or_path"), "r:", cfg.get("r"), "targets:", cfg.get("target_modules"))
-if not (("1.7" in name) == ("1.7" in str(base).lower())):
-    raise ValueError("base/adapter size mismatch (KB§10)")
+def sha256(path):
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for chunk in iter(lambda: f.read(8 << 20), b""):
+            h.update(chunk)
+    return h.hexdigest()
 
-merged = out / "merged-hf"
-if not (merged / "config.json").exists():
-    import torch
-    from peft import PeftModel
-    from transformers import AutoModelForCausalLM, AutoTokenizer
-    model = AutoModelForCausalLM.from_pretrained(base, torch_dtype=torch.bfloat16)
-    model = PeftModel.from_pretrained(model, adapter).merge_and_unload()
-    model.save_pretrained(merged, safe_serialization=True)
-    AutoTokenizer.from_pretrained(adapter).save_pretrained(merged)  # adapter's tokenizer + chat template
-    for f in ("chat_template.jinja",):
-        src = next(ext.rglob(f), None)
-        if src and not (merged / f).exists():
-            (merged / f).write_bytes(src.read_bytes())
 
-f16 = out / f"{name}-F16.gguf"
-if not f16.exists():
-    run(sys.executable, CACHE / "llama.cpp-src-b12728/convert_hf_to_gguf.py", merged, "--outtype", "f16", "--outfile", f16)
-q8 = ROOT / "models" / f"{name}-Q8_0.gguf"
-q4 = ROOT / "models" / f"{name}-Q4_K_M.gguf"
-quant = CACHE / "llama.cpp-bin-b12728-macos-arm64/llama-quantize"
-if not q8.exists():
-    run(quant, f16, q8, "Q8_0")
-if not q4.exists() and not q8_only:
-    run(quant, f16, q4, "Q4_K_M")
-mc = next(ext.rglob("model_client.py"), None)
-print(json.dumps({"q8": str(q8), "q8_mb": round(q8.stat().st_size / 1e6), "q4": str(q4) if q4.exists() else None, "model_client": str(mc) if mc else None}))
+def load_pins(path=PINS_FILE):
+    pins = {}
+    for line in path.read_text().splitlines():
+        if not line.strip() or line.lstrip().startswith("#"):
+            continue
+        digest, rel = line.split(None, 1)
+        pins[rel.strip()] = digest.lower()
+    return pins
+
+
+def verify(pins, prefixes, root=CACHE):
+    """Check every pinned file under the prefixes (paths relative to root). Returns {rel: sha256}."""
+    entries = {r: d for r, d in pins.items() if r.startswith(tuple(prefixes))}
+    if not entries:
+        raise Refused(f"no SHA-256 pins for {prefixes} in {PINS_FILE.name}")
+    for rel, want in sorted(entries.items()):
+        p = root / rel
+        if not p.is_file():
+            raise Refused(f"pinned file missing: {rel}")
+        if sha256(p) != want:
+            raise Refused(f"SHA-256 mismatch: {rel}")
+    print(f"verified {len(entries)} pinned files under {', '.join(prefixes)}", flush=True)
+    return entries
+
+
+def unpinned(pins, rel_dir, suffixes, root=CACHE, recursive=False):
+    """Files in root/rel_dir with a loadable suffix that ml/artifacts.sha256 does not pin."""
+    d = root / rel_dir
+    it = d.rglob("*") if recursive else d.iterdir()
+    return sorted(str(p.relative_to(root)) for p in it
+                  if p.is_file() and p.suffix in suffixes and "__pycache__" not in p.parts and str(p.relative_to(root)) not in pins)
+
+
+def base_prefix(base, root=CACHE):
+    try:
+        rel = base.resolve().relative_to(root.resolve())
+    except ValueError:
+        raise Refused(f"base model must be a pinned dir inside the bbh-cache, got {base.name}")
+    return rel.as_posix().rstrip("/") + "/"
+
+
+def safe_extract(tar_path, dest):
+    """Preflight then extract an untrusted tar: regular files and dirs only, relative paths, count/size budgets."""
+    if tar_path.stat().st_size > MAX_TAR_BYTES:
+        raise Refused(f"{tar_path.name} larger than {MAX_TAR_BYTES} bytes")
+    members, total = [], 0
+    with tarfile.open(tar_path) as t:
+        for m in t:  # incremental: never materialise an unbounded member list
+            if len(members) >= MAX_MEMBERS:
+                raise Refused(f"{tar_path.name} has more than {MAX_MEMBERS} members")
+            name = PurePosixPath(m.name)
+            if name.is_absolute() or ".." in name.parts or m.name.startswith(("/", "\\")):
+                raise Refused(f"unsafe member path in {tar_path.name}")
+            if not (m.isfile() or m.isdir()):
+                raise Refused(f"link or special member in {tar_path.name}")
+            if m.size > MAX_MEMBER_BYTES:
+                raise Refused(f"member larger than {MAX_MEMBER_BYTES} bytes in {tar_path.name}")
+            total += m.size
+            if total > MAX_TOTAL_BYTES:
+                raise Refused(f"{tar_path.name} expands beyond {MAX_TOTAL_BYTES} bytes")
+            members.append(m)
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        if shutil.disk_usage(dest.parent).free < total + (256 << 20):
+            raise Refused("not enough free disk space to extract")
+        tmp = dest.with_name(dest.name + ".partial")
+        shutil.rmtree(tmp, ignore_errors=True)
+        tmp.mkdir()
+        try:
+            written = 0
+            for m in members:
+                t.extract(m, tmp, filter="data")  # data filter kept as a second line of defence
+                if m.isfile():
+                    written += (tmp / m.name).stat().st_size
+                    if written > MAX_TOTAL_BYTES:
+                        raise Refused("extraction exceeded the size budget")
+        except BaseException:
+            shutil.rmtree(tmp, ignore_errors=True)
+            raise
+    tmp.rename(dest)
+    return len(members), total
+
+
+def self_test():
+    import io, tempfile
+    with tempfile.TemporaryDirectory() as d:
+        d = Path(d)
+        def mk(name, entries):
+            p = d / name
+            with tarfile.open(p, "w") as t:
+                for n, data, typ in entries:
+                    ti = tarfile.TarInfo(n); ti.type = typ
+                    if typ == tarfile.SYMTYPE:
+                        ti.linkname = "/etc/passwd"
+                    ti.size = len(data) if typ == tarfile.REGTYPE else 0
+                    t.addfile(ti, io.BytesIO(data) if typ == tarfile.REGTYPE else None)
+            return p
+        ok = mk("ok.tar", [("a/adapter_config.json", b"{}", tarfile.REGTYPE)])
+        assert safe_extract(ok, d / "ok") == (1, 2) and (d / "ok/a/adapter_config.json").read_bytes() == b"{}"
+        for bad in (mk("abs.tar", [("/abs", b"x", tarfile.REGTYPE)]), mk("dot.tar", [("../x", b"x", tarfile.REGTYPE)]),
+                    mk("sym.tar", [("l", b"", tarfile.SYMTYPE)]),
+                    mk("many.tar", [(f"f{i}", b"", tarfile.REGTYPE) for i in range(MAX_MEMBERS + 1)])):
+            try:
+                safe_extract(bad, d / bad.stem)
+                raise AssertionError(f"accepted {bad.name}")
+            except Refused:
+                assert not (d / bad.stem).exists() and not (d / (bad.stem + ".partial")).exists()
+        (d / "m").mkdir(); (d / "m/config.json").write_text("{}")
+        pf = d / "pins"; pf.write_text("# c\n" + sha256(d / "m/config.json") + "  m/config.json\n")
+        pins = load_pins(pf)
+        assert verify(pins, ("m/",), root=d) == pins
+        (d / "m/config.json").write_text("{ }")
+        try:
+            verify(pins, ("m/",), root=d); raise AssertionError("accepted mismatch")
+        except Refused:
+            pass
+        (d / "m/extra.safetensors").write_bytes(b"")
+        assert unpinned(pins, "m", LOADABLE, root=d) == ["m/extra.safetensors"]
+        assert base_prefix(d / "m", root=d) == "m/"
+    real = load_pins()
+    for prefix in ("models/qwen3-0.6b-hf/", "models/qwen3-1.7b-hf/", *CONVERTER, *QUANTIZER):
+        assert any(r.startswith(prefix) for r in real), prefix
+    print("self-test ok")
+
+
+def write_provenance(path, data):
+    path.write_text(json.dumps(data, indent=2) + "\n")
+
+
+def main():
+    slm, base, name = sys.argv[1], Path(sys.argv[2]).expanduser(), sys.argv[3]
+    q8_only = "--q8-only" in sys.argv  # challengers: Q8_0 only
+    out = ROOT / "out" / name
+    out.mkdir(parents=True, exist_ok=True)
+    (ROOT / "models").mkdir(exist_ok=True)
+    pins = load_pins()
+    bprefix = base_prefix(base)
+    if not any(r.startswith(bprefix) for r in pins):
+        raise Refused(f"no SHA-256 pins for base {bprefix}")
+    if not (("1.7" in name) == ("1.7" in str(base).lower())):
+        raise ValueError("base/adapter size mismatch (KB§10)")
+
+    if not list(out.glob("*.tar")):
+        run("distil", "slm", "download", "--destination", out, slm)
+    tar = next(out.glob("*.tar"))
+    tar_sha = sha256(tar)
+    prov_path = out / "provenance.json"
+    prov = json.loads(prov_path.read_text()) if prov_path.exists() else {}
+    if prov.get("model_tar_sha256") not in (None, tar_sha):
+        raise Refused(f"{tar.name} SHA-256 differs from the one recorded in provenance.json")
+    prov.update({"name": name, "slm_id": slm, "source": "distil slm download", "model_tar": tar.name,
+                 "model_tar_bytes": tar.stat().st_size, "model_tar_sha256": tar_sha, "base_model_dir": bprefix,
+                 "pins_file": "ml/artifacts.sha256", "pins_file_sha256": sha256(PINS_FILE)})
+    prov.setdefault("first_recorded", time.strftime("%Y-%m-%dT%H:%M:%S%z"))
+    write_provenance(prov_path, prov)  # gitignored (out/); holds the distil ID, never commit it
+
+    ext = out / "extracted"
+    if not ext.exists():
+        n, size = safe_extract(tar, ext)
+        print(f"extracted {n} members, {size} bytes", flush=True)
+    adapter = next(p.parent for p in ext.rglob("adapter_config.json"))
+    cfg = json.loads((adapter / "adapter_config.json").read_text())
+    print("adapter:", adapter.relative_to(out), "base in adapter:", cfg.get("base_model_name_or_path"), "r:", cfg.get("r"), "targets:", cfg.get("target_modules"))
+    prov["adapter_base_model_name_or_path"] = cfg.get("base_model_name_or_path")
+
+    merged = out / "merged-hf"
+    if not (merged / "config.json").exists():
+        extra = unpinned(pins, bprefix, LOADABLE)
+        if extra:
+            raise Refused(f"unpinned loadable files in base dir: {extra}")
+        prov["base_model_sha256"] = verify(pins, (bprefix,))
+        import torch
+        from peft import PeftModel
+        from transformers import AutoModelForCausalLM, AutoTokenizer
+        model = AutoModelForCausalLM.from_pretrained(base, torch_dtype=torch.bfloat16)
+        model = PeftModel.from_pretrained(model, adapter).merge_and_unload()
+        model.save_pretrained(merged, safe_serialization=True)
+        AutoTokenizer.from_pretrained(adapter).save_pretrained(merged)  # adapter's tokenizer + chat template
+        for f in ("chat_template.jinja",):
+            src = next(ext.rglob(f), None)
+            if src and not (merged / f).exists():
+                (merged / f).write_bytes(src.read_bytes())
+
+    f16 = out / f"{name}-F16.gguf"
+    if not f16.exists():
+        extra = unpinned(pins, "llama.cpp-src-b12728/conversion", {".py"}, recursive=True) + \
+            unpinned(pins, "llama.cpp-src-b12728/gguf-py/gguf", {".py"}, recursive=True)
+        if extra:
+            raise Refused(f"unpinned converter modules: {extra}")
+        prov["converter_files_verified"] = len(verify(pins, CONVERTER))
+        run(sys.executable, CACHE / "llama.cpp-src-b12728/convert_hf_to_gguf.py", merged, "--outtype", "f16", "--outfile", f16)
+    q8 = ROOT / "models" / f"{name}-Q8_0.gguf"
+    q4 = ROOT / "models" / f"{name}-Q4_K_M.gguf"
+    quant = CACHE / "llama.cpp-bin-b12728-macos-arm64/llama-quantize"
+    if not q8.exists() or (not q4.exists() and not q8_only):
+        prov["quantizer_files_verified"] = len(verify(pins, QUANTIZER))
+    if not q8.exists():
+        run(quant, f16, q8, "Q8_0")
+    if not q4.exists() and not q8_only:
+        run(quant, f16, q4, "Q4_K_M")
+    prov["outputs"] = {p.name: sha256(p) for p in (f16, q8, q4) if p.exists()}
+    write_provenance(prov_path, prov)
+    mc = next(ext.rglob("model_client.py"), None)
+    print(json.dumps({"q8": str(q8), "q8_mb": round(q8.stat().st_size / 1e6), "q4": str(q4) if q4.exists() else None, "model_client": str(mc) if mc else None, "provenance": str(prov_path)}))
+
+
+if __name__ == "__main__":
+    if "--self-test" in sys.argv:
+        self_test()
+    else:
+        main()
