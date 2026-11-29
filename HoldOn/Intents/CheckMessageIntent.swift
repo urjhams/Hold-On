@@ -38,6 +38,8 @@ struct CheckMessageIntent: AppIntent {
     static let mutex = AsyncMutex()
 
     func perform() async throws -> some IntentResult & ReturnsValue<String> {
+        // A real run proves the automation exists: the setup hub reads this flag; Reset history never clears it.
+        UserDefaults.standard.set(true, forKey: "automationRan")
         let derived = SenderDerivation.derive(sender: sender, title: title)
         RunLog.write(["event": "input", "source": "intent", "title_chars": "\(title?.count ?? -1)", "subtitle_chars": "\(subtitle?.count ?? -1)",
                       "title_is_sender": "\(title.map { Senders.normalised($0) == Senders.normalised(sender) } ?? false)",

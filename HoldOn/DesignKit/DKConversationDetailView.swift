@@ -12,8 +12,32 @@ struct DKConversationDetailView: View {
     @Environment(\.dkLanguage) private var lang
     @Environment(\.openURL) private var openURL
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     private var copy: DKCopy { DKCopy(lang) }
     private typealias T = DKTokens
+
+    // Entrance (round 2, option B "read in order" + timeline reveal). Verdict and call button are usable at frame 1;
+    // only the reasons, the nudge and the timeline marks animate, once per warning (DKEntranceMemory).
+    @State private var revealed: Bool           // why line + chips shown
+    @State private var timelineMarked: Bool     // "It started here" outline + signal marks drawn
+    @State private var armed: Bool              // timeline reveal pending until it is on screen
+    @State private var timelineVisible = false
+    @State private var hapticTick = 0
+    @State private var wiggleTick = 0
+    @State private var nudgeTick = 0
+    @AccessibilityFocusState private var verdictFocused: Bool
+    private var entranceKey: String { Self.key(detail) }
+    private static func key(_ d: DKConversationDetail) -> String { "\(d.sender ?? "-")|\(d.messages.last?.id ?? "-")" }
+
+    init(detail: DKConversationDetail, onCall: ((String) -> Void)? = nil) {
+        self.detail = detail
+        self.onCall = onCall
+        // Decided before the first frame so the reasons start hidden instead of flashing (only a first-open loud warning).
+        let plays = detail.status.normalised.level == .loud && !DKEntranceMemory.hasPlayed(Self.key(detail))
+        _revealed = State(initialValue: !plays)
+        _timelineMarked = State(initialValue: !plays)
+        _armed = State(initialValue: plays)
+    }
 
     var body: some View {
         ScrollView {
@@ -39,6 +63,32 @@ struct DKConversationDetailView: View {
         .navigationTitle(detail.sender ?? copy.unknownSender)
         .navigationSubtitle(detail.isGroup ? "\(copy.appName(detail.app)) · \(copy.groupChat)" : copy.appName(detail.app))
         .navigationBarTitleDisplayMode(.inline)
+        .sensoryFeedback(.warning, trigger: hapticTick)
+        .task { await entrance() }
+    }
+
+    private func entrance() async {
+        guard armed, DKEntranceMemory.firstOpen(entranceKey) else { return }
+        verdictFocused = true
+        hapticTick += 1
+        if reduceMotion {   // Reduce Motion: no motion, everything drawn at once; the haptic stays.
+            revealed = true; timelineMarked = true; armed = false
+            return
+        }
+        wiggleTick += 1
+        try? await Task.sleep(for: .milliseconds(150))
+        revealed = true    // DKRise staggers the reasons (fade + rise)
+        try? await Task.sleep(for: .milliseconds(550))
+        nudgeTick += 1
+        // Timeline already on screen (short conversation, big phone): draw its marks now. Otherwise on scroll.
+        try? await Task.sleep(for: .milliseconds(300))
+        if timelineVisible { markTimeline() }
+    }
+
+    private func markTimeline() {
+        guard armed else { return }
+        armed = false
+        withAnimation(.easeOut(duration: 0.6)) { timelineMarked = true }
     }
 
     // MARK: 1. Verdict
@@ -48,10 +98,12 @@ struct DKConversationDetailView: View {
         let level = detail.status.normalised.level
         return VStack(alignment: .leading, spacing: T.Space.m) {
             DKLevelBadge(status: detail.status, copy: copy)
+                .symbolEffect(.wiggle, options: .nonRepeating, value: wiggleTick)
             Text(copy.headline(detail.status, detail.verdict))
                 .font(T.Typeface.verdict)
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityAddTraits(.isHeader)
+                .accessibilityFocused($verdictFocused)
             if !compact { why(tint) }
         }
         .padding(T.Space.l)
@@ -78,9 +130,12 @@ struct DKConversationDetailView: View {
             Text(copy.explanation(detail.status, detail.verdict))
                 .font(T.Typeface.support)
                 .fixedSize(horizontal: false, vertical: true)
+                .modifier(DKRise(on: revealed, delay: 0))
             if !detail.facts.isEmpty {
                 DKFlowLayout(spacing: T.Space.s) {
-                    ForEach(detail.facts, id: \.self) { DKChip(text: copy.fact($0), tint: tint) }
+                    ForEach(Array(detail.facts.enumerated()), id: \.element) { i, f in
+                        DKChip(text: copy.fact(f), tint: tint).modifier(DKRise(on: revealed, delay: 0.07 + 0.07 * Double(i)))
+                    }
                 }
             }
         }
@@ -107,8 +162,9 @@ struct DKConversationDetailView: View {
                     if !typeSize.isAccessibilitySize {
                         Image(systemName: "phone.fill")
                             .font(.title3.weight(.semibold))
+                            .foregroundStyle(T.Palette.action)
                             .padding(T.Space.s + 2)
-                            .background(.white.opacity(0.18), in: .circle)
+                            .background(.white, in: .circle)
                             .accessibilityHidden(true)
                     }
                     VStack(alignment: .leading, spacing: 2) {
@@ -129,6 +185,11 @@ struct DKConversationDetailView: View {
                 .background(T.Palette.action, in: .rect(cornerRadius: T.Radius.button, style: .continuous))
             }
             .buttonStyle(.plain)
+            // One nudge after the reasons are in (≈ 0.7 s): scale 1 → 1.03 → 1 with a soft green ring. Never loops.
+            .phaseAnimator([false, true, false], trigger: nudgeTick) { v, on in
+                v.scaleEffect(on ? 1.03 : 1)
+                    .shadow(color: T.Palette.action.opacity(on ? 0.45 : 0), radius: on ? 10 : 0)
+            } animation: { _ in .spring(duration: 0.4) }
             .accessibilityHint(copy.callHint(name))
         } else if let title = copy.actionTitle(detail.action) {
             HStack(alignment: .top, spacing: T.Space.m) {
@@ -155,8 +216,19 @@ struct DKConversationDetailView: View {
                 .accessibilityAddTraits(.isHeader)
                 .padding(.bottom, T.Space.m)
             ForEach(Array(detail.messages.enumerated()), id: \.element.id) { i, m in
-                DKTimelineRow(message: m, isLast: i == detail.messages.count - 1, copy: copy, lang: lang)
+                let isLast = i == detail.messages.count - 1
+                DKTimelineRow(message: m, isLast: isLast, copy: copy, lang: lang,
+                              nextStatus: isLast ? nil : detail.messages[i + 1].status, marked: timelineMarked)
             }
+        }
+        // First open only: when the timeline is mostly on screen, draw the "It started here" outline and the marks once.
+        .onScrollVisibilityChange(threshold: 0.6) { visible in
+            timelineVisible = visible
+            if visible && revealed { markTimeline() }   // not before the reasons are in
+        }
+        .task {   // safety net: never leave the marks undrawn (e.g. the visibility callback never fires)
+            try? await Task.sleep(for: .seconds(4))
+            if armed && timelineVisible { markTimeline() }
         }
     }
 }
@@ -166,17 +238,32 @@ struct DKTimelineRow: View {
     var isLast: Bool
     var copy: DKCopy
     var lang: DKLanguage
-    @ScaledMetric(relativeTo: .body) private var iconSide: CGFloat = 24
+    /// Level of the next message: the connector fades from this level's colour to the next one, so escalation reads at a glance.
+    var nextStatus: DKStatus? = nil
+    /// false only during the first-open entrance, before the timeline is on screen: outline and marks not drawn yet.
+    var marked: Bool = true
+    @ScaledMetric(relativeTo: .body) private var iconSide: CGFloat = 28
     private typealias T = DKTokens
+
+    private var level: DKLevel { message.status.normalised.level }
+
+    private func connector(_ s: DKStatus) -> Color {
+        s.normalised.level == .none ? Color(.separator) : DKTheme.color(s).opacity(0.55)
+    }
 
     var body: some View {
         let tint = DKTheme.color(message.status)
         HStack(alignment: .top, spacing: T.Space.m) {
             VStack(spacing: T.Space.xs) {
                 Image(systemName: DKTheme.symbol(message.status))
-                    .font(.body.weight(.semibold)).foregroundStyle(tint)
+                    .font(.subheadline.weight(.bold)).foregroundStyle(tint)
                     .frame(width: iconSide, height: iconSide)
-                if !isLast { Capsule().fill(Color(.separator)).frame(width: 2).frame(maxHeight: .infinity) }
+                    .background(Circle().fill(T.Palette.surface).overlay(Circle().fill(tint.opacity(level == .none ? 0.10 : 0.16))))
+                if let nextStatus {
+                    Capsule()
+                        .fill(LinearGradient(colors: [connector(message.status), connector(nextStatus)], startPoint: .top, endPoint: .bottom))
+                        .frame(width: 3).frame(maxHeight: .infinity)
+                }
             }
             .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: T.Space.s) {
@@ -190,10 +277,16 @@ struct DKTimelineRow: View {
                     .font(T.Typeface.body)
                     .padding(T.Space.m)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(T.Palette.surface, in: .rect(cornerRadius: T.Radius.bubble, style: .continuous))
+                    .background {
+                        // Bubble tinted by its level: quiet → quiet → loud reads as a colour ramp down the timeline.
+                        RoundedRectangle(cornerRadius: T.Radius.bubble, style: .continuous).fill(T.Palette.surface)
+                            .overlay(RoundedRectangle(cornerRadius: T.Radius.bubble, style: .continuous)
+                                .fill(tint.opacity(level == .none ? 0 : T.cardTint)))
+                    }
                     .overlay {
                         if message.isTurningPoint {
-                            RoundedRectangle(cornerRadius: T.Radius.bubble, style: .continuous).strokeBorder(tint, lineWidth: 2)
+                            RoundedRectangle(cornerRadius: T.Radius.bubble, style: .continuous)
+                                .inset(by: 1).trim(from: 0, to: marked ? 1 : 0).stroke(tint, lineWidth: 2)
                         }
                     }
             }
@@ -218,7 +311,7 @@ struct DKTimelineRow: View {
         var a = AttributedString(message.text)
         for r in ranges() {
             guard let ar = Range<AttributedString.Index>(r, in: a) else { continue }
-            a[ar].backgroundColor = tint.opacity(0.18)
+            a[ar].backgroundColor = tint.opacity(marked ? 0.18 : 0)
             a[ar].underlineStyle = .single
             a[ar].inlinePresentationIntent = .stronglyEmphasized
         }
@@ -233,6 +326,37 @@ struct DKTimelineRow: View {
         let marked = ranges().map { String(message.text[$0]) }
         if !marked.isEmpty { parts.append("\(copy.highlightedPrefix): " + marked.joined(separator: ", ")) }
         return parts.joined(separator: ". ")
+    }
+}
+
+
+/// Fade + 8 pt rise (entrance stagger). With `on == true` from the start it is a no-op.
+struct DKRise: ViewModifier {
+    var on: Bool
+    var delay: Double
+    func body(content: Content) -> some View {
+        content.opacity(on ? 1 : 0).offset(y: on ? 0 : 8)
+            .animation(on ? .spring(duration: 0.25).delay(delay) : nil, value: on)   // animate the reveal only
+    }
+}
+
+/// Remembers which warnings already played their entrance (haptic + motion only on the first open).
+enum DKEntranceMemory {
+    private static let key = "dk.entrance.played"
+    static func hasPlayed(_ id: String) -> Bool {
+        if ProcessInfo.processInfo.arguments.contains("-dkReplayEntrance") { return false }   // demo / screenshots
+        return (UserDefaults.standard.stringArray(forKey: key) ?? []).contains(id)
+    }
+
+    /// true the first time it is called for `id`; records it. Keeps the last 200 ids.
+    static func firstOpen(_ id: String) -> Bool {
+        let d = UserDefaults.standard
+        var seen = d.stringArray(forKey: key) ?? []
+        if ProcessInfo.processInfo.arguments.contains("-dkReplayEntrance") { seen.removeAll { $0 == id } } // demo / screenshots
+        guard !seen.contains(id) else { return false }
+        seen.append(id)
+        d.set(Array(seen.suffix(200)), forKey: key)
+        return true
     }
 }
 

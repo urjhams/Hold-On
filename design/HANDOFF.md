@@ -115,6 +115,165 @@ Before (Phase 2) → after (Phase 3), iPhone 13, iOS 27.2:
 
 More Phase 3 shots in `screenshots/phase3/` (DHL DE, not judged dark, results at AX size, welcome at AX size, DE notifications).
 
+## Handoff 3 (round 2, Sat/Sun night): polish for the video screens
+
+Branch `design` (fast-forwarded to main 43afa83 first, so it merges cleanly). **No API break, no notification copy
+change**: `DKCopy.swift` is untouched (title, subtitle, body, action lines are exactly what tonight's real-message
+checks used). Only 3 files in `HoldOn/DesignKit/` changed. Integration: pull `design`, build. Nothing to wire.
+
+| File | Change |
+|---|---|
+| `DKConversationDetailView.swift` | Timeline shows the escalation: each bubble is tinted by its level (quiet amber, loud red, none plain), the connector line fades from one message's level colour to the next, level icons sit in tinted discs (28 pt, scales). "It started here" outline and "New" tag unchanged. Call button: white disc with green phone (stronger affordance). |
+| `DKResultsListView.swift` | Loud rows get a solid red disc with a white glyph (fixed #B3001B in both modes so the glyph keeps ≥ 4.5:1 in dark); other states stay tinted. Trailing chevron (HIG: row opens the conversation). |
+| `DKOnboardingView.swift` | Automation steps load the real screenshots automatically: `shortcut-<step>.png` (bundle) when no asset name is passed; else the labelled placeholder as before. Shown up to 420 pt high with a hairline border. |
+
+`DKTimelineRow` got one new parameter `nextStatus: DKStatus? = nil` (defaulted, so other callers still compile).
+
+**Shortcuts screenshots:** not in `design/pitch/assets/` at handoff time (only `detail-loud-en.png`, `icon.png`).
+To ship them: copy `shortcut-1.png` … `shortcut-5.png` into `HoldOn/DesignKit/Shots/` (synchronized folder, bundled
+automatically); step N shows `shortcut-N.png`. No code change needed.
+
+**App icon:** verified in a device build: `Assets.car` holds AppIcon light, dark and tinted (1024), Info.plist has
+`CFBundleIconName = AppIcon`. The blank grid on notifications is the iOS icon cache: delete the app and reinstall
+(or restart) to refresh.
+
+**Notification strings:** none need to change. Kept as is.
+
+Not changed on purpose: welcome page (already matches the video), hero, architecture, numbers slide (Sunday 08:30).
+
+Screenshots (iPhone 13 simulator, iOS 27.2, DesignKit mock data, harness app in scratch; not the shipped build):
+
+| Before | After | |
+|---|---|---|
+| ![](screenshots/round2/before-detail.png) | ![](screenshots/round2/after-detail.png) | Detail, first screen |
+| | ![](screenshots/round2/after-timeline.png) | Timeline of the 3 messages: quiet, quiet, loud |
+| | ![](screenshots/round2/after-detail-dark.png) | Detail, dark |
+| ![](screenshots/round2/before-results.png) | ![](screenshots/round2/after-results.png) | Results list |
+| | ![](screenshots/round2/after-results-dark.png) | Results, dark |
+| ![](screenshots/round2/before-welcome.png) | (unchanged) | Welcome |
+| | ![](screenshots/round2/after-automation.png) | Automation steps (placeholders until shortcut-N.png lands) |
+
+## Handoff 4 (round 2b): detail entrance + Settings (picked: B and S1 on `design/round2-options.html`)
+
+Still no notification string change (`DKCopy.swift` untouched). Options canvas: [round2-options.html](round2-options.html).
+
+**Detail entrance (option B "read in order" + timeline reveal)**, in `DKConversationDetailView.swift`. Nothing to wire.
+- Only on the **first open of a loud warning** (`DKEntranceMemory`, UserDefaults key `dk.entrance.played`, last 200 ids,
+  id = sender + newest message id). Revisits, quiet and grey states: no motion, no haptic.
+- t=0: verdict and call button already drawn and tappable; one `.sensoryFeedback(.warning)` haptic; the level triangle
+  wiggles once; VoiceOver focus moves to the headline.
+- t=150-450 ms: why line and fact chips fade in and rise 8 pt, 70 ms apart.
+- t≈700 ms: one nudge on the call button (scale 1.03 + soft green glow). Never loops.
+- When the timeline is ≥ 60 % on screen: the "It started here" outline draws once and the signal marks fade in.
+- Reduce Motion: no motion, everything already drawn, haptic stays.
+- Timeline marks: drawn once the reasons are in and the timeline is ≥ 60 % on screen (checked again after the entrance).
+- Demo/recording: launch argument `-dkReplayEntrance` replays it on every open (for the video takes).
+
+**Settings (option S1)**: new `HoldOn/DesignKit/DKSettingsView.swift`. iPhone-Settings look: colour tiles, status on the
+right, every row goes to where it is fixed; Privacy footer; "Clear check history" with confirmation; developer tools as
+the last row ("Demo build"). EN + DE.
+
+**Main session wiring (`HoldOnApp.swift`, outside DesignKit), replaces the "Developer" wrench button:**
+
+```swift
+@State private var showSettings = false
+// toolbar: standard gear, icon only, VoiceOver label "Settings"
+.toolbar { Button("Settings", systemImage: "gearshape") { showSettings = true } }
+.sheet(isPresented: $showSettings, onDismiss: reload) {
+    NavigationStack {
+        DKSettingsView(state: onboarding, actions: DKSettingsActions(
+            requestNotifications: { Task { _ = await Notifier.requestAuthorization(); await refreshPermissions() } },
+            openNotificationSettings: { openSettings() },
+            requestContacts: { Task { _ = await ContactsProbe.requestAccess(); await refreshPermissions() } },
+            addShortcut: { /* open the shared shortcut link */ },
+            openSettings: { openSettings() },
+            clearHistory: { Task { try? await CheckMessageIntent.history.clearAll(); ResultsStore.clear(); reload() } })
+        ) { ContentView() }   // developer tools row; drop the closure to hide it
+    }
+    .task { await refreshPermissions() }
+}
+```
+
+| | | | |
+|---|---|---|---|
+| ![](screenshots/round2/r2b-toolbar.png) | ![](screenshots/round2/r2b-settings.png) | ![](screenshots/round2/r2b-settings-de-dark.png) | ![](screenshots/round2/r2b-entrance-end.png) |
+| Gear in the toolbar | Settings | Settings, DE dark | Detail after the entrance (end state) |
+
+Settings rows are honest about what the app can know: Notifications, Time Sensitive and Contacts show their real state
+and open where they are fixed; Shortcut shows "Added" only from `shortcutAdded`; Automation and Screen Unknown Senders
+can't be read by the app, so they show where to set them (no green status, no fake deep link).
+
+Review (2 agents) of this round found 4 should-fix + 3 nits, all fixed: reasons now start hidden from the first frame
+(no flash-then-fade), timeline marks can't stay undrawn (visibility tracked + checked after the entrance), no wiggle
+under Reduce Motion, Settings no longer sends Screen Unknown Senders to the wrong page or calls the automation "Added",
+German label is Apple's full name, rows stack at accessibility sizes (LabeledContent).
+
+`DKConversationDetailView` now has an explicit `init(detail:onCall:)` with the same signature as before (no call-site change).
+
+## Handoff 5: real Shortcuts screenshots in onboarding
+
+Quân's iOS 27 screenshots (Sat 00:53-00:58) are in `design/pitch/assets/shortcut-1…5.png` (originals; `shortcut-1` has the
+Home section name blacked out) and, resized to 1000 px, in `HoldOn/DesignKit/Shots/shortcut-<step>.png`. The synchronized
+folder bundles them; `DKOnboardingView` loads `shortcut-<step>` by itself. Nothing to wire.
+
+The real flow differs from the old placeholder steps, so the onboarding automation copy now follows the screenshots
+(onboarding copy only; no notification string changed):
+
+| Step | Text (EN) | Screenshot (Shots / assets) |
+|---|---|---|
+| 1 | Open Shortcuts, tap Automation, then +. | shortcut-1 / shortcut-1 |
+| 2 | Choose “When I receive a notification” and pick Messages. | shortcut-2 / shortcut-2 |
+| 3 | Tap + next to Messages and add WhatsApp, so one automation covers both. | shortcut-3 / shortcut-5 |
+| 4 | Add Hold On’s “Check Message” action. App, Sender, Message, Title and Subtitle fill in from the notification. | shortcut-4 / shortcut-4 |
+| 5 | Tap ▶ to test it. A tick means Hold On ran. | shortcut-5 / shortcut-3 |
+
+Header: "One automation for Messages and WhatsApp" (was "One automation per app"). Removed: the "Run Immediately" step
+(not visible in the iOS 27 screenshots). **Quân to confirm** iOS 27 doesn't ask for it; if it does, it goes back as step 3.
+
+![](screenshots/round2/r2c-automation.png)
+
+## Handoff 6: setup hub (O2) + home "Needs a look" (H3)
+
+Picked by Quân on [round2-onboarding-home-options.html](round2-onboarding-home-options.html). DesignKit only; no notification
+string changed. A 2-agent review found 1 blocker + 4 should-fix + 2 nits, all fixed (no hub loop: finishing depends only on the 3
+needed steps; Time Sensitive off is "On · Time Sensitive off", not "not set up"; copy says "can't warn you" vs "can't check";
+filter-empty state; ordered seen memory).
+
+**Onboarding (`DKOnboardingView`)**: welcome → **setup hub** (page `DKOnboardingView.hubPage` = 6, replaces the old "done"
+page). Each step page (warnings, contacts, shortcut, automation, unknown senders) returns to the hub. Needed: warnings,
+shortcut, automation. Recommended: unknown senders (self-reported, "You said done"). Optional: contacts. The hub says
+**"Checking is on" only when `automationRan`** (a real intent run) and notifications are allowed; otherwise "Almost done".
+
+**Home (`DKResultsListView`)**: unopened warnings/notes in **"Needs a look (n)"** (warnings first), then Today /
+Yesterday / Earlier. Opening a row or swiping "Mark as seen" moves it to its day (seen ids in UserDefaults, no content).
+Title menu filter (All / Warnings and notes / Not checked). "Setup not finished" row while needed steps are open.
+
+**Main session wiring (HoldOnApp.swift), required or the hub can never finish:**
+
+```swift
+// DKOnboardingState has a new field; set it wherever permissions are refreshed:
+onboarding.automationRan = !ResultsStore.load().isEmpty
+// refresh on return from Settings / Shortcuts (not only in .task):
+.onChange(of: phase) { if phase == .active { Task { await refreshPermissions() } } }
+
+// onboarding actions: new one
+openShortcuts: { if let u = URL(string: "shortcuts://") { UIApplication.shared.open(u) } },
+
+// home: pass setup state + reopen the hub
+DKResultsListView(rows: entries.map(\.row), onOpen: { path.append($0.id) },
+                  setup: onboarding, onOpenSetup: { showSetup = true })
+.task { await refreshPermissions() }   // home needs it too now
+.sheet(isPresented: $showSetup) {
+    DKOnboardingView(state: onboarding, actions: /* same actions, finish: { showSetup = false } */,
+                     page: DKOnboardingView.hubPage)
+}
+```
+
+| | | | |
+|---|---|---|---|
+| ![](screenshots/round2/r2d-home.png) | ![](screenshots/round2/r2d-home-de-dark.png) | ![](screenshots/round2/r2d-hub.png) | ![](screenshots/round2/r2d-hub-done.png) |
+| Home: setup row + Needs a look | Home DE dark | Hub: 1 needed step left | Hub: Checking is on |
+
 ## Next design session
 
 Rules: no mocked phone UI in any README or pitch visual (real screenshots from the final build only); copy word for word
