@@ -1025,8 +1025,8 @@ def main():
 
 def self_test():
     d = Deidentifier(random.Random(1))
-    dirty = ("Ruf an: 0151 23456789 oder +44 7911 123456, IBAN DE12 5001 0517 0648 4898 90, mail max.weber@weber-familie.de, "
-             "https://x.example.org/a?email=max@web.de&name=Max&id=7")
+    dirty = ("Ruf an: 0151 23456789 oder +44 7911 123456, IBAN DE12 5001 0517 0648 4898 90, mail max.weber@holdon-selftest.de, "
+             "https://x.example.org/a?email=max@holdon-selftest.de&name=Max&id=7")
     if not (d.problems(dirty) == Counter(phone=2, iban=1, email=1, url_personal_token=3)):
         raise RuntimeError(f"self-test: detection {d.problems(dirty)}")
     clean = d.scrub(dirty, "de", {})
@@ -1043,7 +1043,7 @@ def self_test():
         raise RuntimeError("self-test: same number, same placeholder within a row")
     sh = SenderShuffler(random.Random(2), set(), d)
     for sender, want in (("80082", SHORTCODE_BLOCK), ("+234 803 123 4567", re.compile(r"^\+44 7700 900\d{3}$")),
-                         ("lena@weber-familie.de", re.compile(r"@example\.com$")), ("DHL (Lukas Weber)", re.compile(r"^DHL \("))):
+                         ("lena@holdon-selftest.de", re.compile(r"@example\.com$")), ("DHL (Lukas Weber)", re.compile(r"^DHL \("))):
         new = sh.shuffle(sender, "de")[0]
         if not (want.search(new) and new != sender):
             raise RuntimeError(f"self-test: sender {sender!r}")
