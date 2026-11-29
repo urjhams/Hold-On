@@ -139,7 +139,8 @@ def self_test():
                     t.addfile(ti, io.BytesIO(data) if typ == tarfile.REGTYPE else None)
             return p
         ok = mk("ok.tar", [("a/adapter_config.json", b"{}", tarfile.REGTYPE)])
-        assert safe_extract(ok, d / "ok") == (1, 2) and (d / "ok/a/adapter_config.json").read_bytes() == b"{}"
+        if not (safe_extract(ok, d / "ok") == (1, 2) and (d / "ok/a/adapter_config.json").read_bytes() == b"{}"):
+            raise RuntimeError('self-test failed: safe_extract(ok, d / "ok") == (1, 2) and (d / "ok/a/adapter_')
         for bad in (mk("abs.tar", [("/abs", b"x", tarfile.REGTYPE)]), mk("dot.tar", [("../x", b"x", tarfile.REGTYPE)]),
                     mk("sym.tar", [("l", b"", tarfile.SYMTYPE)]),
                     mk("many.tar", [(f"f{i}", b"", tarfile.REGTYPE) for i in range(MAX_MEMBERS + 1)])):
@@ -147,22 +148,27 @@ def self_test():
                 safe_extract(bad, d / bad.stem)
                 raise AssertionError(f"accepted {bad.name}")
             except Refused:
-                assert not (d / bad.stem).exists() and not (d / (bad.stem + ".partial")).exists()
+                if not (not (d / bad.stem).exists() and not (d / (bad.stem + ".partial")).exists()):
+                    raise RuntimeError('self-test failed: not (d / bad.stem).exists() and not (d / (bad.stem + ".parti')
         (d / "m").mkdir(); (d / "m/config.json").write_text("{}")
         pf = d / "pins"; pf.write_text("# c\n" + sha256(d / "m/config.json") + "  m/config.json\n")
         pins = load_pins(pf)
-        assert verify(pins, ("m/",), root=d) == pins
+        if not (verify(pins, ("m/",), root=d) == pins):
+            raise RuntimeError('self-test failed: verify(pins, ("m/",), root=d) == pins')
         (d / "m/config.json").write_text("{ }")
         try:
             verify(pins, ("m/",), root=d); raise AssertionError("accepted mismatch")
         except Refused:
             pass
         (d / "m/extra.safetensors").write_bytes(b"")
-        assert unpinned(pins, "m", LOADABLE, root=d) == ["m/extra.safetensors"]
-        assert base_prefix(d / "m", root=d) == "m/"
+        if not (unpinned(pins, "m", LOADABLE, root=d) == ["m/extra.safetensors"]):
+            raise RuntimeError('self-test failed: unpinned(pins, "m", LOADABLE, root=d) == ["m/extra.safetenso')
+        if not (base_prefix(d / "m", root=d) == "m/"):
+            raise RuntimeError('self-test failed: base_prefix(d / "m", root=d) == "m/"')
     real = load_pins()
     for prefix in ("models/qwen3-0.6b-hf/", "models/qwen3-1.7b-hf/", *CONVERTER, *QUANTIZER):
-        assert any(r.startswith(prefix) for r in real), prefix
+        if not (any(r.startswith(prefix) for r in real)):
+            raise RuntimeError(prefix)
     print("self-test ok")
 
 
