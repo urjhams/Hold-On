@@ -29,11 +29,22 @@ struct DKConversationDetailView: View {
     private var entranceKey: String { Self.key(detail) }
     private static func key(_ d: DKConversationDetail) -> String { "\(d.sender ?? "-")|\(d.messages.last?.id ?? "-")" }
 
-    init(detail: DKConversationDetail, onCall: ((String) -> Void)? = nil) {
+    /// "Trust this sender" offer (nil = not offered: impersonation, group, "No Name" / "Maybe: …" keys).
+    var trust: DKTrust?
+    @State private var confirmTrust = false
+    @State private var trustedNow = false
+
+    /// true = opened from "Needs a look": the entrance plays every time (loud and quiet). nil = first open of a loud warning only.
+    private let fromNeedsLook: Bool
+
+    init(detail: DKConversationDetail, onCall: ((String) -> Void)? = nil, trust: DKTrust? = nil, fromNeedsLook: Bool = false) {
         self.detail = detail
         self.onCall = onCall
-        // Decided before the first frame so the reasons start hidden instead of flashing (only a first-open loud warning).
-        let plays = detail.status.normalised.level == .loud && !DKEntranceMemory.hasPlayed(Self.key(detail))
+        self.trust = trust
+        self.fromNeedsLook = fromNeedsLook
+        // Decided before the first frame so the reasons start hidden instead of flashing.
+        let lvl = detail.status.normalised.level
+        let plays = fromNeedsLook ? lvl > .none : lvl == .loud && !DKEntranceMemory.hasPlayed(Self.key(detail))
         _revealed = State(initialValue: !plays)
         _timelineMarked = State(initialValue: !plays)
         _armed = State(initialValue: plays)
@@ -52,6 +63,7 @@ struct DKConversationDetailView: View {
                     actionView
                 }
                 timeline.padding(.top, T.Space.s)
+                if let trust { trustView(trust) }
                 Label(copy.privacyFooter, systemImage: "lock.fill")
                     .font(.footnote).foregroundStyle(T.Palette.neutral)
                     .frame(maxWidth: .infinity, alignment: .center).padding(.vertical, T.Space.s)
@@ -68,9 +80,9 @@ struct DKConversationDetailView: View {
     }
 
     private func entrance() async {
-        guard armed, DKEntranceMemory.firstOpen(entranceKey) else { return }
+        guard armed, DKEntranceMemory.firstOpen(entranceKey) || fromNeedsLook else { return }
         verdictFocused = true
-        hapticTick += 1
+        if detail.status.normalised.level == .loud { hapticTick += 1 }   // a quiet note moves, but does not buzz
         if reduceMotion {   // Reduce Motion: no motion, everything drawn at once; the haptic stays.
             revealed = true; timelineMarked = true; armed = false
             return
@@ -132,10 +144,14 @@ struct DKConversationDetailView: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .modifier(DKRise(on: revealed, delay: 0))
             if !detail.facts.isEmpty {
-                DKFlowLayout(spacing: T.Space.s) {
-                    ForEach(Array(detail.facts.enumerated()), id: \.element) { i, f in
-                        DKChip(text: copy.fact(f), tint: tint).modifier(DKRise(on: revealed, delay: 0.07 + 0.07 * Double(i)))
-                    }
+                // ViewThatFits, not DKFlowLayout: the flow layout reported one row while placing two, so the card clipped
+                // the second chip (seen on the phone, DHL warning, larger text). One row if it fits, else one chip per line.
+                let chips = ForEach(Array(detail.facts.enumerated()), id: \.element) { i, f in
+                    DKChip(text: copy.fact(f), tint: tint).modifier(DKRise(on: revealed, delay: 0.07 + 0.07 * Double(i)))
+                }
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: T.Space.s) { chips }
+                    VStack(alignment: .leading, spacing: T.Space.s) { chips }
                 }
             }
         }
@@ -147,6 +163,31 @@ struct DKConversationDetailView: View {
             .padding(T.Space.l)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(T.Palette.surface, in: .rect(cornerRadius: T.Radius.card, style: .continuous))
+    }
+
+    // MARK: Trust this sender (on this phone only)
+
+    private func tr(_ en: String, _ de: String) -> String { lang == .de ? de : en }
+
+    @ViewBuilder private func trustView(_ t: DKTrust) -> some View {
+        if t.trusted || trustedNow {
+            Label(tr("You trust this sender. Hold On still warns about risky links and requests for codes or passwords.",
+                     "Du vertraust diesem Absender. Hold On warnt weiter vor riskanten Links und Fragen nach Codes oder Passwörtern."),
+                  systemImage: "checkmark.seal")
+                .font(.footnote).foregroundStyle(T.Palette.neutral)
+        } else {
+            Button { confirmTrust = true } label: {
+                Label(tr("This is genuine: trust this sender", "Das ist echt: diesem Absender vertrauen"), systemImage: "checkmark.seal")
+                    .frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.bordered).controlSize(.large)
+            .confirmationDialog(tr("Trust this sender?", "Diesem Absender vertrauen?"), isPresented: $confirmTrust, titleVisibility: .visible) {
+                Button(tr("Trust this sender", "Absender vertrauen")) { t.onTrust(); trustedNow = true }
+            } message: {
+                Text(tr("Scammers can fake company names. Hold On will still warn about risky links and requests for codes or passwords from this sender.",
+                        "Betrüger können Firmennamen fälschen. Hold On warnt weiter vor riskanten Links und Fragen nach Codes oder Passwörtern von diesem Absender."))
+            }
+        }
     }
 
     // MARK: 2. The one action
@@ -343,6 +384,10 @@ struct DKRise: ViewModifier {
 /// Remembers which warnings already played their entrance (haptic + motion only on the first open).
 enum DKEntranceMemory {
     private static let key = "dk.entrance.played"
+    /// Row ids tapped in "Needs a look": their detail plays the entrance (once per tap; the row then moves to its day).
+    @MainActor private static var fromNeedsLook: Set<String> = []
+    @MainActor static func armNeedsLook(_ rowID: String) { fromNeedsLook.insert(rowID) }
+    @MainActor static func takeNeedsLook(_ rowID: String) -> Bool { fromNeedsLook.remove(rowID) != nil }
     static func hasPlayed(_ id: String) -> Bool {
         if ProcessInfo.processInfo.arguments.contains("-dkReplayEntrance") { return false }   // demo / screenshots
         return (UserDefaults.standard.stringArray(forKey: key) ?? []).contains(id)

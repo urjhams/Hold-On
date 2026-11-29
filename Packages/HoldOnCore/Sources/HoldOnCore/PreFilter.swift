@@ -3,6 +3,15 @@ import Foundation
 /// Rule pre-filter (CLAUDE.md §3): system notices, reactions, empty, media-only and emoji-only bodies never reach the model.
 /// Never skips a body that carries a link, money or gift-card signal (a scam dressed as a notice or tapback still gets checked).
 public enum PreFilter {
+    /// iOS Messages live translation puts a "Translated:" label in front of the notification body. It is not part of the
+    /// message: strip it so the model, the signals and the history see the text itself (model input stays training-shaped).
+    static let translationLabels = ["translated:", "übersetzt:", "traduit :", "traduit:", "traducido:", "tradotto:", "vertaald:"]
+    public static func strippingTranslationLabel(_ body: String) -> String {
+        let t = body.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let l = translationLabels.first(where: { t.lowercased().hasPrefix($0) }) else { return body }
+        return String(t.dropFirst(l.count)).trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
     public enum Decision: Equatable, Sendable { case check, skip(String) }
 
     static let banners = ["messages and calls are end-to-end encrypted", "nachrichten und anrufe sind ende-zu-ende-verschlüsselt"]

@@ -22,6 +22,8 @@ struct CheckMessageIntent: AppIntent {
     static let contactNeedsSignal = true
 
     static let history = HistoryStore(url: FileProtection.appSupport.appendingPathComponent("history.json"))
+    /// "Trust this sender" list (exact app + sender key, on this phone only, file protection).
+    static let trust = TrustedSenders(url: FileProtection.appSupport.appendingPathComponent("trusted.json"))
     /// v1 stopgap: the iOS 27 trigger passes "No Name" for an unknown number, but model v1 was trained on numbers.
     /// Replayed on all 159 unknown-sender rows of local_test v2: a fixed reserved fictional number keeps scam recall equal
     /// to real numbers (65 of 66 loud) while "No Name" lost 2. Model input only: sender kind (unknown) and history key are unchanged.
@@ -49,7 +51,7 @@ struct CheckMessageIntent: AppIntent {
                       "body_head_shape": Self.shape(String(body.prefix(24)))])
         // Contacts probe removed from the background check (proven 19:11); contacts are read only after a self-identification.
         let group = GroupDetection.groupName(app: app, title: title, subtitle: subtitle, sender: sender)
-        return .result(value: await Self.check(app: app, sender: derived.sender, body: body, group: group))
+        return .result(value: await Self.check(app: app, sender: derived.sender, body: PreFilter.strippingTranslationLabel(body), group: group))
     }
 
     /// pre-filter -> history -> prompt -> model -> signals -> policy -> history update -> notification.
@@ -79,6 +81,7 @@ struct CheckMessageIntent: AppIntent {
         let signals = SignalExtractor.extract(body: body, sender: sender)
         let gate = ConfidenceGate.assess(body)
         let state = await history.state(app: app, sender: sender, now: now)
+        let trustedSender = trust.contains(app: app, sender: sender)
         // Section 6c: in memory only; the log gets the KIND of claim, never a name (hard rule 8). Contacts are read only
         // for unknown senders; the thread is searched too, so the loud follow-up still names the contact.
         // Contacts are read only when a self-identification phrase exists ("ich bin's, Lena"); a greeting needs none.
@@ -109,7 +112,7 @@ struct CheckMessageIntent: AppIntent {
             }
             let label = Label(rawValue: r.label) ?? .normal
             let d = AlertPolicy.decide(label: label, signals: signals, body: body, state: state, sharedSender: SignalExtractor.isPlaceholder(sender),
-                                       modelTrusted: gate.trusted, contactNeedsSignal: contactNeedsSignal)
+                                       modelTrusted: gate.trusted, contactNeedsSignal: contactNeedsSignal, trustedSender: trustedSender)
             try? await history.record(app: app, sender: sender, body: body, level: d.level, now: now)
             var fields = r.logFields(event: "done", source: "intent").merging(base) { a, _ in a }
             fields["history_n"] = "\(state.messages.count)"
@@ -119,6 +122,7 @@ struct CheckMessageIntent: AppIntent {
             fields["posted"] = "\(d.post)"
             fields["signals"] = signalSummary(signals)
             fields["trusted"] = "\(gate.trusted)"
+            fields["trusted_sender"] = "\(trustedSender)"
             fields["gate"] = gate.reason
             fields["lang"] = gate.language
             fields["pre_ms"] = String(format: "%.0f", preMs)

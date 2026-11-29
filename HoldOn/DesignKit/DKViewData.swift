@@ -154,3 +154,16 @@ extension DKStatus {
         return .none
     }
 }
+
+/// "Trust this sender" offer on the detail screen. `trusted` = already on the list.
+struct DKTrust {
+    var trusted: Bool
+    var onTrust: () -> Void
+}
+
+/// One row of Settings › Trusted senders.
+struct DKTrustedRow: Identifiable, Hashable, Sendable {
+    var id: String
+    var sender: String
+    var app: DKApp
+}

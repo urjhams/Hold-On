@@ -24,6 +24,10 @@ enum DKMap {
         switch reason {
         case .groupLinkRule: return .riskyLink(brand: nil)
         case .groupNoModel: return .nothingFound
+        // Trusted sender: a scam label is only a quiet note; a hard signal (risky link, code / password request) stays loud.
+        case .trustedSender: return .suspicious
+        case .trustedHardSignal:
+            return signals.hasRiskyLink ? .riskyLink(brand: signals.senderKind == .brand ? Senders.normalised(sender) : nil) : .signalOnly
         case .riskyLinkUnknownSender: return .riskyLink(brand: signals.senderKind == .brand ? Senders.normalised(sender) : nil)
         case .suspiciousStrongSignal, .untrustedStrongSignal:
             return claimedContact != nil ? .impersonation(claimedContact: claimedContact) : .strangerAsksForMoney

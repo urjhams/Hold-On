@@ -103,7 +103,7 @@ struct DKResultsListView: View {
     }
 
     private func rowButton(_ row: DKResultRow, unseen: Bool) -> some View {
-        Button { markSeen(row); onOpen(row) } label: { DKResultRowView(row: row, copy: copy, lang: lang, unseen: unseen) }
+        Button { if unseen { DKEntranceMemory.armNeedsLook(row.id) }; markSeen(row); onOpen(row) } label: { DKResultRowView(row: row, copy: copy, lang: lang, unseen: unseen) }
             .buttonStyle(.plain)
             .swipeActions(edge: .trailing) {
                 if unseen {

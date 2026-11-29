@@ -31,6 +31,7 @@ struct RootView: View {
     @State private var showSettings = false
     @State private var showSetup = false
     @State private var onboarding = DKOnboardingState()
+    @State private var trusted: [DKTrustedRow] = []
     private var router = AppRouter.shared
     @Environment(\.scenePhase) private var phase
 
@@ -54,10 +55,12 @@ struct RootView: View {
                             requestContacts: { Task { _ = await ContactsProbe.requestAccess(); await refreshPermissions() } },
                             addShortcut: { shortcutAdded = true; Task { await refreshPermissions() } },
                             openSettings: { openSettings() },
-                            clearHistory: { Task { try? await CheckMessageIntent.history.clearAll(); ResultsStore.clear(); reload() } })
+                            clearHistory: { Task { try? await CheckMessageIntent.history.clearAll(); ResultsStore.clear(); reload() } },
+                            removeTrusted: { id in try? CheckMessageIntent.trust.remove(id: id); loadTrusted() }),
+                            trusted: trusted
                         ) { ContentView() }   // developer tools row (demo build)
                     }
-                    .task { await refreshPermissions() }
+                    .task { loadTrusted(); await refreshPermissions() }
                 }
                 .sheet(isPresented: $showSetup, onDismiss: reload) {
                     DKOnboardingView(state: onboarding, actions: onboardingActions(finish: { showSetup = false }), page: DKOnboardingView.hubPage)
@@ -67,7 +70,11 @@ struct RootView: View {
                 .onChange(of: router.openResultID) { if let id = router.openResultID { reload(); path = [id]; router.openResultID = nil } }
             }
         }
-        .task { await refreshPermissions() }
+        .task {
+            await refreshPermissions()
+            // Demo build: in-app replay of the demo scenarios through the real intent pipeline (no SMS).
+            if ProcessInfo.processInfo.arguments.contains("-demoscenarios") { _ = await DeviceChecks.demoScenarios(); reload() }
+        }
         // Return from Settings / Shortcuts: refresh permissions, the hub and the list.
         .onChange(of: phase) { if phase == .active { reload(); Task { await refreshPermissions() } } }
     }
@@ -84,6 +91,9 @@ struct RootView: View {
     }
 
     private func reload() { entries = ResultsStore.load() }
+    private func loadTrusted() {
+        trusted = CheckMessageIntent.trust.all().map { DKTrustedRow(id: $0.id, sender: DKMap.sender($0.sender) ?? $0.sender, app: DKMap.app($0.app)) }
+    }
     private func openSettings() { if let u = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(u) } }
 
     private func refreshPermissions() async {
@@ -102,13 +112,25 @@ struct RootView: View {
 struct DetailScreen: View {
     let id: String
     @State private var detail: DKConversationDetail?
+    @State private var trust: DKTrust?
+    @State private var fromNeedsLook = false
 
     var body: some View {
         Group {
-            if let detail { DKConversationDetailView(detail: detail) }
+            if let detail { DKConversationDetailView(detail: detail, trust: trust, fromNeedsLook: fromNeedsLook) }
             else { ProgressView() }
         }
-        .task { detail = await Self.build(id) }
+        .task { fromNeedsLook = DKEntranceMemory.takeNeedsLook(id); detail = await Self.build(id); trust = Self.trustOffer(id) }
+    }
+
+    /// "Trust this sender": only for the exact app + sender key, never for impersonation, groups or "No Name" / "Maybe: …".
+    static func trustOffer(_ id: String) -> DKTrust? {
+        guard let e = ResultsStore.entry(id) else { return nil }
+        let imp = if case .impersonation = e.row.verdict { true } else { false }
+        guard TrustedSenders.canOffer(sender: e.senderKey, isGroup: e.row.isGroup, isImpersonation: imp) else { return nil }
+        return DKTrust(trusted: CheckMessageIntent.trust.contains(app: e.app, sender: e.senderKey)) {
+            try? CheckMessageIntent.trust.add(app: e.app, sender: e.senderKey)
+        }
     }
 
     static func build(_ id: String) async -> DKConversationDetail? {
