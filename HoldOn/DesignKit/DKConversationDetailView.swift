@@ -139,10 +139,14 @@ struct DKConversationDetailView: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .modifier(DKRise(on: revealed, delay: 0))
             if !detail.facts.isEmpty {
-                DKFlowLayout(spacing: T.Space.s) {
-                    ForEach(Array(detail.facts.enumerated()), id: \.element) { i, f in
-                        DKChip(text: copy.fact(f), tint: tint).modifier(DKRise(on: revealed, delay: 0.07 + 0.07 * Double(i)))
-                    }
+                // ViewThatFits, not DKFlowLayout: the flow layout reported one row while placing two, so the card clipped
+                // the second chip (seen on the phone, DHL warning, larger text). One row if it fits, else one chip per line.
+                let chips = ForEach(Array(detail.facts.enumerated()), id: \.element) { i, f in
+                    DKChip(text: copy.fact(f), tint: tint).modifier(DKRise(on: revealed, delay: 0.07 + 0.07 * Double(i)))
+                }
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: T.Space.s) { chips }
+                    VStack(alignment: .leading, spacing: T.Space.s) { chips }
                 }
             }
         }
