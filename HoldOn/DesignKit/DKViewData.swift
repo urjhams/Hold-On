@@ -121,6 +121,20 @@ struct DKOnboardingState: Hashable, Sendable {
     var timeSensitiveOn = false
     var contacts: DKPermission = .notAsked
     var shortcutAdded = false
+    /// true once the Check Message intent has run at least once (any ResultsStore entry). The only machine-verified
+    /// proof that the automation works; the setup hub says "Checking is on" only when this is true.
+    var automationRan = false
+}
+
+extension DKOnboardingState {
+    /// Needed steps still open: warnings allowed, shortcut added, automation seen running. Home shows
+    /// "Setup not finished · N steps left" while this is > 0.
+    var neededStepsLeft: Int {
+        [notifications == .allowed, shortcutAdded, automationRan].filter { !$0 }.count
+    }
+    /// true when the shortcut or automation is missing (nothing gets checked); false when only notifications are
+    /// missing (messages are checked but Hold On can't warn). Drives the "Setup not finished" copy.
+    var cannotCheck: Bool { !shortcutAdded || !automationRan }
 }
 
 extension DKStatus {

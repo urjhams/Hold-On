@@ -232,6 +232,48 @@ Header: "One automation for Messages and WhatsApp" (was "One automation per app"
 
 ![](screenshots/round2/r2c-automation.png)
 
+## Handoff 6: setup hub (O2) + home "Needs a look" (H3)
+
+Picked by Quân on [round2-onboarding-home-options.html](round2-onboarding-home-options.html). DesignKit only; no notification
+string changed. A 2-agent review found 1 blocker + 4 should-fix + 2 nits, all fixed (no hub loop: finishing depends only on the 3
+needed steps; Time Sensitive off is "On · Time Sensitive off", not "not set up"; copy says "can't warn you" vs "can't check";
+filter-empty state; ordered seen memory).
+
+**Onboarding (`DKOnboardingView`)**: welcome → **setup hub** (page `DKOnboardingView.hubPage` = 6, replaces the old "done"
+page). Each step page (warnings, contacts, shortcut, automation, unknown senders) returns to the hub. Needed: warnings,
+shortcut, automation. Recommended: unknown senders (self-reported, "You said done"). Optional: contacts. The hub says
+**"Checking is on" only when `automationRan`** (a real intent run) and notifications are allowed; otherwise "Almost done".
+
+**Home (`DKResultsListView`)**: unopened warnings/notes in **"Needs a look (n)"** (warnings first), then Today /
+Yesterday / Earlier. Opening a row or swiping "Mark as seen" moves it to its day (seen ids in UserDefaults, no content).
+Title menu filter (All / Warnings and notes / Not checked). "Setup not finished" row while needed steps are open.
+
+**Main session wiring (HoldOnApp.swift), required or the hub can never finish:**
+
+```swift
+// DKOnboardingState has a new field; set it wherever permissions are refreshed:
+onboarding.automationRan = !ResultsStore.load().isEmpty
+// refresh on return from Settings / Shortcuts (not only in .task):
+.onChange(of: phase) { if phase == .active { Task { await refreshPermissions() } } }
+
+// onboarding actions: new one
+openShortcuts: { if let u = URL(string: "shortcuts://") { UIApplication.shared.open(u) } },
+
+// home: pass setup state + reopen the hub
+DKResultsListView(rows: entries.map(\.row), onOpen: { path.append($0.id) },
+                  setup: onboarding, onOpenSetup: { showSetup = true })
+.task { await refreshPermissions() }   // home needs it too now
+.sheet(isPresented: $showSetup) {
+    DKOnboardingView(state: onboarding, actions: /* same actions, finish: { showSetup = false } */,
+                     page: DKOnboardingView.hubPage)
+}
+```
+
+| | | | |
+|---|---|---|---|
+| ![](screenshots/round2/r2d-home.png) | ![](screenshots/round2/r2d-home-de-dark.png) | ![](screenshots/round2/r2d-hub.png) | ![](screenshots/round2/r2d-hub-done.png) |
+| Home: setup row + Needs a look | Home DE dark | Hub: 1 needed step left | Hub: Checking is on |
+
 ## Next design session
 
 Rules: no mocked phone UI in any README or pitch visual (real screenshots from the final build only); copy word for word
