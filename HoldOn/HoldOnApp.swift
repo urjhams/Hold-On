@@ -19,38 +19,68 @@ struct HoldOnApp: App {
     var openResultID: String?
 }
 
-/// Home: onboarding on first launch, then the results list (newest first) -> conversation detail. Developer tools in a sheet.
+/// Home: onboarding on first launch, then the results list ("Needs a look" first) -> conversation detail.
+/// Settings (gear) replaces the old Developer button; developer tools are its last row (design HANDOFF 4 and 6).
 struct RootView: View {
     @AppStorage("onboarded") private var onboarded = false
+    // Persisted: iOS can't tell the app either fact, and Reset history must not reopen setup.
+    @AppStorage("shortcutAdded") private var shortcutAdded = false
+    @AppStorage("automationRan") private var automationRan = false
     @State private var entries: [ResultEntry] = []
     @State private var path: [String] = []
-    @State private var showDev = false
+    @State private var showSettings = false
+    @State private var showSetup = false
     @State private var onboarding = DKOnboardingState()
     private var router = AppRouter.shared
     @Environment(\.scenePhase) private var phase
 
     var body: some View {
-        if !onboarded {
-            DKOnboardingView(state: onboarding, actions: DKOnboardingActions(
-                requestNotifications: { Task { _ = await Notifier.requestAuthorization(); await refreshPermissions() } },
-                openNotificationSettings: { openSettings() },
-                requestContacts: { Task { _ = await ContactsProbe.requestAccess(); await refreshPermissions() } },
-                addShortcut: { onboarding.shortcutAdded = true },
-                openSettings: { openSettings() },
-                finish: { onboarded = true }))
-            .task { await refreshPermissions() }
-        } else {
-            NavigationStack(path: $path) {
-                DKResultsListView(rows: entries.map(\.row)) { path.append($0.id) }
-                    .navigationTitle("Hold On")
-                    .toolbar { Button("Developer", systemImage: "wrench.and.screwdriver") { showDev = true } }
-                    .navigationDestination(for: String.self) { id in DetailScreen(id: id) }
+        Group {
+            if !onboarded {
+                DKOnboardingView(state: onboarding, actions: onboardingActions(finish: { onboarded = true }))
+            } else {
+                NavigationStack(path: $path) {
+                    DKResultsListView(rows: entries.map(\.row), onOpen: { path.append($0.id) },
+                                      setup: onboarding, onOpenSetup: { showSetup = true })
+                        .navigationTitle("Hold On")
+                        .toolbar { Button("Settings", systemImage: "gearshape") { showSettings = true } }
+                        .navigationDestination(for: String.self) { id in DetailScreen(id: id) }
+                }
+                .sheet(isPresented: $showSettings, onDismiss: reload) {
+                    NavigationStack {
+                        DKSettingsView(state: onboarding, actions: DKSettingsActions(
+                            requestNotifications: { Task { _ = await Notifier.requestAuthorization(); await refreshPermissions() } },
+                            openNotificationSettings: { openSettings() },
+                            requestContacts: { Task { _ = await ContactsProbe.requestAccess(); await refreshPermissions() } },
+                            addShortcut: { shortcutAdded = true; Task { await refreshPermissions() } },
+                            openSettings: { openSettings() },
+                            clearHistory: { Task { try? await CheckMessageIntent.history.clearAll(); ResultsStore.clear(); reload() } })
+                        ) { ContentView() }   // developer tools row (demo build)
+                    }
+                    .task { await refreshPermissions() }
+                }
+                .sheet(isPresented: $showSetup, onDismiss: reload) {
+                    DKOnboardingView(state: onboarding, actions: onboardingActions(finish: { showSetup = false }), page: DKOnboardingView.hubPage)
+                        .task { await refreshPermissions() }
+                }
+                .onAppear(perform: reload)
+                .onChange(of: router.openResultID) { if let id = router.openResultID { reload(); path = [id]; router.openResultID = nil } }
             }
-            .sheet(isPresented: $showDev, onDismiss: reload) { ContentView() }
-            .onAppear(perform: reload)
-            .onChange(of: phase) { if phase == .active { reload() } }
-            .onChange(of: router.openResultID) { if let id = router.openResultID { reload(); path = [id]; router.openResultID = nil } }
         }
+        .task { await refreshPermissions() }
+        // Return from Settings / Shortcuts: refresh permissions, the hub and the list.
+        .onChange(of: phase) { if phase == .active { reload(); Task { await refreshPermissions() } } }
+    }
+
+    private func onboardingActions(finish: @escaping () -> Void) -> DKOnboardingActions {
+        DKOnboardingActions(
+            requestNotifications: { Task { _ = await Notifier.requestAuthorization(); await refreshPermissions() } },
+            openNotificationSettings: { openSettings() },
+            requestContacts: { Task { _ = await ContactsProbe.requestAccess(); await refreshPermissions() } },
+            addShortcut: { shortcutAdded = true; Task { await refreshPermissions() } },
+            openSettings: { openSettings() },
+            finish: finish,
+            openShortcuts: { if let u = URL(string: "shortcuts://") { UIApplication.shared.open(u) } })
     }
 
     private func reload() { entries = ResultsStore.load() }
@@ -61,6 +91,10 @@ struct RootView: View {
         onboarding.notifications = switch s.authorizationStatus { case .authorized: .allowed; case .denied: .denied; case .notDetermined: .notAsked; default: .limited }
         onboarding.timeSensitiveOn = s.timeSensitiveSetting == .enabled
         onboarding.contacts = switch ContactsProbe.status() { case "full": .allowed; case "limited": .limited; case "denied", "restricted": .denied; default: .notAsked }
+        // A real intent run proves the automation exists (and so the shortcut too); remembered across Reset history.
+        if !ResultsStore.load().isEmpty { automationRan = true }
+        onboarding.automationRan = automationRan
+        onboarding.shortcutAdded = shortcutAdded || automationRan
     }
 }
 
