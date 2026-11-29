@@ -27,7 +27,17 @@ def history_lines(history: list[str]) -> list[str]:
     return items
 
 
+# Chat-template control tokens stripped from untrusted text (Aikido: ChatML injection). Same as PromptBuilder.stripSpecialTokens.
+SPECIAL_TOKENS = re.compile(r"<\|[A-Za-z0-9_]{1,40}\|>|</?(?:think|tool_call|tool_response)>")
+
+
+def strip_special_tokens(text: str) -> str:
+    return SPECIAL_TOKENS.sub("", text)
+
+
 def user_turn(app: str, sender: str, history: list[str], body: str) -> str:
+    app, sender, body = strip_special_tokens(app), strip_special_tokens(sender), strip_special_tokens(body)
+    history = [strip_special_tokens(h) for h in history]
     lines = [f"App: {app}", f"Sender: {one_line(sender)}", HEADER]
     lines += [f"- {h}" for h in history_lines(history)]
     lines.append(f"New message: {one_line(body)}")
@@ -43,11 +53,17 @@ def chat_prompt(system: str, user: str) -> str:
 
 
 if __name__ == "__main__":
-    assert user_turn("Messages", "Mama", [], "hi") == f"App: Messages\nSender: Mama\n{HEADER}\nNew message: hi"
+    if not (user_turn("Messages", "Mama", [], "hi") == f"App: Messages\nSender: Mama\n{HEADER}\nNew message: hi"):
+        raise RuntimeError("prompt self-test failed: user_turn format")
     long = "x" * 300
-    assert len(history_lines([long])[0]) == 240 and history_lines([long])[0].endswith("…")
-    assert len(history_lines([long, long, long])) == 2  # 3*240 > 480, oldest dropped
-    assert history_lines(["a", "b", "c", "d", "e"]) == ["b", "c", "d", "e"]
-    assert user_turn("WhatsApp", "~Lin", ["a\n b"], " c ").splitlines()[3] == "- a b"
-    assert chat_prompt("S", "U") == "<|im_start|>system\nS<|im_end|>\n<|im_start|>user\nU<|im_end|>\n<|im_start|>assistant\n<think>\n\n</think>\n\n"
+    if not (len(history_lines([long])[0]) == 240 and history_lines([long])[0].endswith("…")):
+        raise RuntimeError("prompt self-test failed: 240 code point cap")
+    if not (len(history_lines([long, long, long])) == 2):  # 3*240 > 480, oldest dropped
+        raise RuntimeError("prompt self-test failed: 480 total cap")
+    if not (history_lines(["a", "b", "c", "d", "e"]) == ["b", "c", "d", "e"]):
+        raise RuntimeError("prompt self-test failed: 4 message cap")
+    if not (user_turn("WhatsApp", "~Lin", ["a\n b"], " c ").splitlines()[3] == "- a b"):
+        raise RuntimeError("prompt self-test failed: whitespace collapse")
+    if not (chat_prompt("S", "U") == "<|im_start|>system\nS<|im_end|>\n<|im_start|>user\nU<|im_end|>\n<|im_start|>assistant\n<think>\n\n</think>\n\n"):
+        raise RuntimeError("prompt self-test failed: chat template")
     print("prompt ok")

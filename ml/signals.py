@@ -104,7 +104,16 @@ def links(body, rules=RULES):
     return out
 
 
+# Zero-width, bidi and other invisible characters removed, then NFKC (Aikido). Same as SignalExtractor.canonical.
+INVISIBLE = {*range(0x200B, 0x2010), *range(0x202A, 0x202F), *range(0x2060, 0x2065), 0xFEFF}
+
+
+def canonical(s):
+    return unicodedata.normalize("NFKC", "".join(ch for ch in s if ord(ch) not in INVISIBLE))
+
+
 def extract(body, sender, rules=RULES):
+    body = canonical(body)
     ls = links(body, rules)
     kind = sender_kind(sender, rules)
     return {"links": ls, "risky_link": any(l["shapes"] for l in ls), "money": bool(MONEY.search(body)),

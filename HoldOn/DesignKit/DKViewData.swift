@@ -28,9 +28,9 @@ enum DKStatus: Hashable, Codable, Sendable {
     case notJudged(DKNotJudged)
 }
 
-enum DKRulesOnly: Hashable, Codable, Sendable { case groupChat, languageNotSupported, tooShort }
+enum DKRulesOnly: Hashable, Codable, Sendable { case groupChat, languageNotSupported, tooShort, tooLong }
 enum DKNotChecked: Hashable, Codable, Sendable { case groupChat, noText, checkFailed }
-enum DKNotJudged: Hashable, Codable, Sendable { case languageNotSupported, tooShort }
+enum DKNotJudged: Hashable, Codable, Sendable { case languageNotSupported, tooShort, tooLong }
 
 /// Why the conversation is at its level, in user terms.
 enum DKVerdict: Hashable, Codable, Sendable {
@@ -145,6 +145,7 @@ extension DKStatus {
         case .groupChat: return .notChecked(.groupChat)
         case .languageNotSupported: return .notJudged(.languageNotSupported)
         case .tooShort: return .notJudged(.tooShort)
+        case .tooLong: return .notJudged(.tooLong)
         }
     }
 

@@ -52,9 +52,9 @@ enum DKMap {
         if isGroup { return lv == .none ? .notChecked(.groupChat) : .level(lv, rulesOnly: .groupChat) }
         if failed { return lv == .none ? .notChecked(.checkFailed) : .level(lv) }
         if let gate, !gate.trusted {
-            let short = gate.reason == "too_short"
-            if lv == .none { return .notJudged(short ? .tooShort : .languageNotSupported) }
-            return .level(lv, rulesOnly: short ? .tooShort : .languageNotSupported)
+            let why: DKRulesOnly = gate.reason == "too_short" ? .tooShort : gate.reason == "too_long" ? .tooLong : .languageNotSupported
+            if lv == .none { return DKStatus.level(.none, rulesOnly: why).normalised }
+            return .level(lv, rulesOnly: why)
         }
         return .level(lv)
     }
@@ -92,7 +92,7 @@ enum DKMap {
     /// Signal spans for one message (money / gift card / code / personal data / new number / callback + risky links).
     static func highlights(_ text: String, sender: String) -> [DKHighlight] {
         let s = SignalExtractor.extract(body: text, sender: sender)
-        return (s.spans + s.links.filter(\.risky).map(\.span)).map { DKHighlight(location: $0.location, length: $0.length) }
+        return (s.spans + s.links.filter(\.risky).map(\.span)).filter { $0.length > 0 }.map { DKHighlight(location: $0.location, length: $0.length) }
     }
 
     /// Timeline from the sender's history AFTER this check was recorded (oldest first, last = the new message).

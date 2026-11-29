@@ -12,6 +12,9 @@ enum RunLog {
         let f = ISO8601DateFormatter(); f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]; return f
     }()
 
+    /// "Clear check history" also empties the run log (it holds check metadata, never message text).
+    static func clear() { try? FileManager.default.removeItem(at: url) }
+
     static func write(_ fields: [String: String]) {
         var f = fields
         f["ts"] = Self.iso.string(from: Date())

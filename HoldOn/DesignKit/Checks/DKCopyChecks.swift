@@ -11,7 +11,8 @@ enum DKCopyChecks {
                                          .strangerAsksForMoney, .riskyLink(brand: "DHL"), .riskyLink(brand: nil), .signalOnly, .suspicious, .nothingFound]
             let statuses: [DKStatus] = [.level(.loud), .level(.quiet), .level(.none), .level(.loud, rulesOnly: .groupChat),
                                         .level(.none, rulesOnly: .languageNotSupported), .notChecked(.groupChat), .notChecked(.noText),
-                                        .notChecked(.checkFailed), .notJudged(.languageNotSupported), .notJudged(.tooShort)]
+                                        .notChecked(.checkFailed), .notJudged(.languageNotSupported), .notJudged(.tooShort), .notJudged(.tooLong),
+                                        .level(.quiet, rulesOnly: .tooLong)]
             for v in verdicts {
                 for s in statuses {
                     for text in [c.headline(s, v), c.explanation(s, v), c.statusLine(s, v)] {

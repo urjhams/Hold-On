@@ -79,6 +79,15 @@ public enum AlertPolicy {
         return (.none, .normal)
     }
 
+    /// Message too long for the model context (Aikido: oversized input failed open to "normal"). Never "normal": handled
+    /// like an untrusted gate result with a `suspicious` guess. Unknown sender -> quiet note (loud only by the safety rule or
+    /// money / gift card); saved contact -> no alert unless a deterministic signal fires.
+    public static func decideTooLong(signals: Signals, body: String, state: SenderState, sharedSender: Bool = false,
+                                     contactNeedsSignal: Bool = false, trustedSender: Bool = false) -> Decision {
+        decide(label: .suspicious, signals: signals, body: body, state: state, sharedSender: sharedSender,
+               modelTrusted: false, contactNeedsSignal: contactNeedsSignal, trustedSender: trustedSender)
+    }
+
     /// `state` = the sender's state BEFORE this message. Never posts "safe"; posts only when the level rises.
     /// Shared placeholder sender ("No Name": every unknown number): a LOUD result always posts, because the thread may
     /// belong to a different stranger; quiet keeps the rise rule.
