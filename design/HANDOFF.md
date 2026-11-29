@@ -210,6 +210,28 @@ German label is Apple's full name, rows stack at accessibility sizes (LabeledCon
 
 `DKConversationDetailView` now has an explicit `init(detail:onCall:)` with the same signature as before (no call-site change).
 
+## Handoff 5: real Shortcuts screenshots in onboarding
+
+Quân's iOS 27 screenshots (Sat 00:53-00:58) are in `design/pitch/assets/shortcut-1…5.png` (originals; `shortcut-1` has the
+Home section name blacked out) and, resized to 1000 px, in `HoldOn/DesignKit/Shots/shortcut-<step>.png`. The synchronized
+folder bundles them; `DKOnboardingView` loads `shortcut-<step>` by itself. Nothing to wire.
+
+The real flow differs from the old placeholder steps, so the onboarding automation copy now follows the screenshots
+(onboarding copy only; no notification string changed):
+
+| Step | Text (EN) | Screenshot (Shots / assets) |
+|---|---|---|
+| 1 | Open Shortcuts, tap Automation, then +. | shortcut-1 / shortcut-1 |
+| 2 | Choose “When I receive a notification” and pick Messages. | shortcut-2 / shortcut-2 |
+| 3 | Tap + next to Messages and add WhatsApp, so one automation covers both. | shortcut-3 / shortcut-5 |
+| 4 | Add Hold On’s “Check Message” action. App, Sender, Message, Title and Subtitle fill in from the notification. | shortcut-4 / shortcut-4 |
+| 5 | Tap ▶ to test it. A tick means Hold On ran. | shortcut-5 / shortcut-3 |
+
+Header: "One automation for Messages and WhatsApp" (was "One automation per app"). Removed: the "Run Immediately" step
+(not visible in the iOS 27 screenshots). **Quân to confirm** iOS 27 doesn't ask for it; if it does, it goes back as step 3.
+
+![](screenshots/round2/r2c-automation.png)
+
 ## Next design session
 
 Rules: no mocked phone UI in any README or pitch visual (real screenshots from the final build only); copy word for word

@@ -127,16 +127,19 @@ struct DKOnboardingView: View {
 
     private var automation: some View {
         let steps = [
+            // Matches the real iOS 27 screenshots in DesignKit/Shots (shortcut-<step>.png), Sat 28 Nov.
             t("Open Shortcuts, tap Automation, then +.", "Öffnen Sie Kurzbefehle, tippen Sie auf Automation, dann auf +."),
-            t("Choose “Notification” and pick Messages.", "Wählen Sie „Mitteilung“ und dann die App „Nachrichten“."),
-            t("Choose “Run Immediately”.", "Wählen Sie „Sofort ausführen“."),
-            t("Pick the Hold On shortcut and pass the notification’s Title, Subtitle and Body.",
-              "Wählen Sie den Hold-On-Kurzbefehl und übergeben Sie Titel, Untertitel und Text der Mitteilung."),
-            t("Do the same for WhatsApp.", "Wiederholen Sie das für WhatsApp."),
+            t("Choose “When I receive a notification” and pick Messages.",
+              "Wählen Sie „Mitteilung“ und dann die App „Nachrichten“."),
+            t("Tap + next to Messages and add WhatsApp, so one automation covers both.",
+              "Tippen Sie neben „Nachrichten“ auf + und fügen Sie WhatsApp hinzu. So reicht eine Automation für beide."),
+            t("Add Hold On’s “Check Message” action. App, Sender, Message, Title and Subtitle fill in from the notification.",
+              "Fügen Sie die Hold-On-Aktion „Check Message“ hinzu. App, Absender, Nachricht, Titel und Untertitel kommen aus der Mitteilung."),
+            t("Tap ▶ to test it. A tick means Hold On ran.", "Tippen Sie zum Testen auf ▶. Ein Haken heißt: Hold On wurde ausgeführt."),
         ]
         return VStack(alignment: .leading, spacing: 20) {
             header("gearshape.2.fill", t("Run it for every new message", "Bei jeder neuen Nachricht ausführen"),
-                   t("One automation per app. It takes about a minute.", "Eine Automation pro App. Dauert etwa eine Minute."))
+                   t("One automation for Messages and WhatsApp. It takes about a minute.", "Eine Automation für Nachrichten und WhatsApp. Dauert etwa eine Minute."))
             ForEach(Array(steps.enumerated()), id: \.offset) { i, s in
                 VStack(alignment: .leading, spacing: 10) {
                     HStack(alignment: .firstTextBaseline, spacing: 12) {
@@ -267,9 +270,10 @@ struct DKOnboardingView: View {
     /// folder bundles it, no code change), else the labelled placeholder. The real screenshots are not in the repo yet.
     @ViewBuilder private func shot(_ name: String?, step: Int) -> some View {
         if let image = UIImage(named: name ?? "shortcut-\(step)") {
-            Image(uiImage: image).resizable().scaledToFit().frame(maxHeight: 420)
-                .clipShape(.rect(cornerRadius: 12))
-                .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Color(.separator), lineWidth: 1))
+            Image(uiImage: image).resizable().scaledToFit()
+                .clipShape(.rect(cornerRadius: 18, style: .continuous))      // border hugs the screenshot, not the column
+                .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(Color(.separator), lineWidth: 1))
+                .frame(maxHeight: 420)
                 .frame(maxWidth: .infinity)
                 .accessibilityHidden(true)
         } else {
